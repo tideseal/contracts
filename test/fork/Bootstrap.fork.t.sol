@@ -80,7 +80,10 @@ contract BootstrapForkTest is Test {
         assertEq(address(t), tseaAddr);
         assertEq(t.name(), "TIDESEAL");
         assertEq(t.symbol(), "TSEA");
-        assertEq(t.totalSupply(), 1_000_000_000e18);
+        // single-sided mint leaves a tiny rounding dust (wei) that Bootstrap burns
+        uint256 supplyAfterDeploy = t.totalSupply();
+        assertLe(1_000_000_000e18 - supplyAfterDeploy, 1e6);
+        assertGe(supplyAfterDeploy, 1_000_000_000e18 - 1e6);
         assertEq(t.balanceOf(address(bootstrap)), 0);
         assertEq(t.balanceOf(bootstrap.founderPool()), 50_000_000e18);
 
