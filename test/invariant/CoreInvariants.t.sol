@@ -233,7 +233,7 @@ contract FounderPoolInvariantTest is Test {
 
     address internal founder;
     address internal engine;
-    uint256 internal constant T0 = 30_000_000e18;
+    uint256 internal constant T0 = 10_000_000e18;
     uint256 internal constant K0 = 20_000_000e18;
     uint256 internal constant STRIKE = 1e12;
     uint256 internal launch;

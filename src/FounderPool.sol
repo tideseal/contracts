@@ -7,11 +7,11 @@ import {IBurnable, IFeeRouter, IFounderLock} from "./interfaces/ITideseal.sol";
 import {IWETH9} from "./interfaces/IPancakeV3.sol";
 
 /// @title FounderPool
-/// @notice Holds the 5% founder alignment pool: Redeem 30,000,000 (3%) + Commitment 20,000,000 (2%).
+/// @notice Holds the 3% founder alignment pool: Redeem 10,000,000 (1%) + Commitment 20,000,000 (2%).
 /// @dev - Redeem: founder-only allowlist, paid at the launch price in BNB, 120-month window,
 ///          monthly quota = remaining Redeem / remaining months; exercised tokens go to FounderLock.
 ///      - Commitment: vests linearly over months 1..120 via permissionless sync(); vested tranches move to
-///          FounderLock. No payment. Transferable only from month 24 (enforced in FounderLock).
+///          FounderLock. No payment. Transferable only from month 36 (enforced in FounderLock).
 ///      - BP1: BurnEngine calls onProtocolBurn(B, S) after burning B. FounderPool syncs first, then
 ///          burns x = P * B / (S - P) from its own balance (P = T + K = unvested/unexercised), split
 ///          pro-rata across current T and K. Tokens already moved to FounderLock are never touched.
@@ -21,7 +21,7 @@ contract FounderPool {
 
     uint256 public constant MONTH = 30 days;
     uint256 public constant MAX_MONTHS = 120;
-    uint256 public constant INITIAL_REDEEM = 30_000_000e18;
+    uint256 public constant INITIAL_REDEEM = 10_000_000e18;
     uint256 public constant INITIAL_COMMITMENT = 20_000_000e18;
 
     IERC20 public immutable TSEA;

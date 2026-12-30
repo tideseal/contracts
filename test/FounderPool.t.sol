@@ -19,7 +19,7 @@ contract FounderPoolTest is Test {
     address internal engine;
     address internal alice;
 
-    uint256 internal constant T0 = 30_000_000e18;
+    uint256 internal constant T0 = 10_000_000e18;
     uint256 internal constant K0 = 20_000_000e18;
     uint256 internal constant MONTH = 30 days;
     uint256 internal constant STRIKE = 1e12; // wei BNB per 1 whole TSEA (1e18 token wei)
@@ -82,22 +82,22 @@ contract FounderPoolTest is Test {
         assertEq(pool.lastVestMonth(), 12);
     }
 
-    function test_CommitmentLockedUntilMonth24() public {
-        _warpMonth(23);
+    function test_CommitmentLockedUntilMonth36() public {
+        _warpMonth(35);
         vm.prank(founder);
         vm.expectRevert(FounderLock.NothingToClaim.selector);
         lock.claimCommitment();
 
         pool.sync();
-        assertApproxEqAbs(lock.commitmentVested(), (K0 * 23) / 120, 1e12);
+        assertApproxEqAbs(lock.commitmentVested(), (K0 * 35) / 120, 1e12);
         assertEq(lock.claimableCommitment(), 0);
 
-        _warpMonth(24);
+        _warpMonth(36);
         vm.prank(founder);
         lock.claimCommitment();
 
         uint256 claimed = token.balanceOf(founder);
-        assertApproxEqAbs(claimed, (K0 * 24) / 120, 1e12);
+        assertApproxEqAbs(claimed, (K0 * 36) / 120, 1e12);
         assertEq(lock.commitmentClaimed(), claimed);
         assertEq(lock.claimableCommitment(), 0);
         assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
@@ -161,13 +161,13 @@ contract FounderPoolTest is Test {
 
         _warpMonth(13);
         uint256 c1 = lock.claimableRedeem();
-        assertEq(c1, (quota * 1) / 48);
+        assertEq(c1, (quota * 1) / 60);
         vm.prank(founder);
         lock.claimRedeem();
         assertEq(lock.redeemReleased(), c1);
 
         _warpMonth(24);
-        uint256 entitled = (quota * 12) / 48;
+        uint256 entitled = (quota * 12) / 60;
         assertEq(lock.redeemEntitlement(), entitled);
         uint256 c2 = lock.claimableRedeem();
         assertEq(c2, entitled - c1);
@@ -175,16 +175,17 @@ contract FounderPoolTest is Test {
         lock.claimRedeem();
         assertEq(lock.redeemReleased(), entitled);
 
-        _warpMonth(60);
+        // E1: Redeem vesting is cliff 12 + linear 60 months (fully vested at month 72).
+        _warpMonth(72);
         vm.prank(founder);
         lock.claimRedeem();
         assertEq(lock.redeemReleased(), quota);
 
-        _warpMonth(61);
+        _warpMonth(73);
         assertEq(lock.claimableRedeem(), 0);
     }
 
-    function test_ExerciseAtMonth24IsImmediately25PercentVested() public {
+    function test_ExerciseAtMonth24IsImmediately20PercentVested() public {
         _warpMonth(24);
         uint256 quota = T0 / (120 - 24);
         uint256 cost = (quota * STRIKE) / 1e18;
@@ -193,7 +194,7 @@ contract FounderPoolTest is Test {
         vm.prank(founder);
         pool.exerciseRedeem{value: cost}(quota);
 
-        assertEq(lock.claimableRedeem(), (quota * 12) / 48);
+        assertEq(lock.claimableRedeem(), (quota * 12) / 60);
     }
 
     function test_OnProtocolBurnHaircutMatchesFormula() public {

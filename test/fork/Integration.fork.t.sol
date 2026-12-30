@@ -49,8 +49,9 @@ contract IntegrationForkTest is Test {
 
         address tseaAddr = vm.computeCreateAddress(address(bootstrap), 1);
         bool tokenIsToken0 = tseaAddr < WBNB;
-        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75150);
-        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137300);
+        // Spec v1.4: FDV $50k target at BNB $458 -> effective $49,808.29.
+        int24 tickLower = tokenIsToken0 ? int24(-160350) : int24(75150);
+        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(160350);
         int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
         uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
 
@@ -63,7 +64,7 @@ contract IntegrationForkTest is Test {
             bountyVault: bounty,
             communityVault: community,
             founder: founder,
-            strikePerTokenWei: 1_090_021_054_599,
+            strikePerTokenWei: 108_751_725_172,
             sqrtPriceX96: sqrtPriceX96,
             expectedTick: expectedTick,
             tickLower: tickLower,
@@ -127,7 +128,7 @@ contract IntegrationForkTest is Test {
         uint256 launch = d.founderPool.launchTime();
         uint256 preSupply = d.tsea.totalSupply();
         uint256 prePoolBalance = d.tsea.balanceOf(address(d.founderPool));
-        assertEq(prePoolBalance, 50_000_000e18, "FounderPool starts with 5%");
+        assertEq(prePoolBalance, 30_000_000e18, "FounderPool starts with 3%");
 
         // 140 WBNB -> TSEA generates ~0.238 WBNB of LP fees: 0.25% pool fee * 68% LP share.
         // (Pancake v3 keeps the other 32% as protocol fee, matching the spec's 0.17% effective fee.)
@@ -215,7 +216,7 @@ contract IntegrationForkTest is Test {
         assertEq(d.tsea.balanceOf(address(d.founderLock)), tranche, "FounderLock holds tranche");
 
         // BP1 math from state after sync, before the FounderPool burn.
-        uint256 t0 = 30_000_000e18;
+        uint256 t0 = 10_000_000e18;
         uint256 k0 = 20_000_000e18 - tranche;
         uint256 p0 = t0 + k0;
         uint256 expectedX = (p0 * bought) / (preSupply - p0);

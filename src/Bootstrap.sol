@@ -40,9 +40,9 @@ interface IBurnEngineDeployer {
 ///         verifies the resulting tick (oracle cardinality is grown separately after deployment:
 ///         PancakeSwap v3 writes every slot upfront, so 16,000 slots cannot fit in one tx);
 ///      3. deploys BurnEngine through the one-shot BurnEngineDeployer (pool now known);
-///      4. mints one single-sided LP position (950,000,000 TSEA) with recipient = the predicted
+///      4. mints one single-sided LP position (970,000,000 TSEA) with recipient = the predicted
 ///         FeeVault address, then deploys FeeVault with the immutable tokenId;
-///      5. transfers 50,000,000 TSEA to FounderPool and burns any dust left here.
+///      5. transfers 30,000,000 TSEA to FounderPool and burns any dust left here.
 ///      Child addresses come from CREATE addresses of this contract (nonces 1..5: TSEA, FeeRouter,
 ///      FounderPool, FounderLock, FeeVault) and the first CREATE of BurnEngineDeployer (nonce 1),
 ///      never CREATE2. After deploy() completes the Bootstrap has no further power; there is no
@@ -77,8 +77,8 @@ contract Bootstrap {
     }
 
     uint24 public constant POOL_FEE = 2500;
-    uint256 public constant LP_AMOUNT = 950_000_000e18;
-    uint256 public constant FOUNDER_POOL_AMOUNT = 50_000_000e18;
+    uint256 public constant LP_AMOUNT = 970_000_000e18;
+    uint256 public constant FOUNDER_POOL_AMOUNT = 30_000_000e18;
 
     address public immutable deployer;
     bool public done;

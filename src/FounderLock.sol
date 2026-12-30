@@ -8,8 +8,8 @@ import {IFounderPool} from "./interfaces/ITideseal.sol";
 /// @title FounderLock
 /// @notice Vesting ledger for the founder's TIDESEAL allocations.
 /// @dev Two buckets:
-///      - Redeem (paid): launch-anchored vesting, V(m) = clamp((m - 12) / 48, 0, 1) where m = full 30-day months since launch.
-///      - Commitment (free): vested tranches are pushed here by FounderPool.sync(); claimable only from m >= 24.
+///      - Redeem (paid): launch-anchored vesting, V(m) = clamp((m - 12) / 60, 0, 1) where m = full 30-day months since launch.
+///      - Commitment (free): vested tranches are pushed here by FounderPool.sync(); claimable only from m >= 36.
 ///      Only FounderPool can notify new tokens; only founder can claim. No owner, no admin, no upgrade.
 contract FounderLock {
     using SafeERC20 for IERC20;
@@ -17,8 +17,8 @@ contract FounderLock {
     uint256 public constant MONTH = 30 days;
     uint256 public constant MAX_MONTHS = 120;
     uint256 public constant CLIFF_MONTHS = 12;
-    uint256 public constant VEST_MONTHS = 48;
-    uint256 public constant COMMITMENT_LOCK_MONTHS = 24;
+    uint256 public constant VEST_MONTHS = 60;
+    uint256 public constant COMMITMENT_LOCK_MONTHS = 36;
 
     IERC20 public immutable TSEA;
     address public immutable founder;
@@ -63,7 +63,7 @@ contract FounderLock {
         return m > MAX_MONTHS ? MAX_MONTHS : m;
     }
 
-    /// @notice Redeem unlock numerator over 48: 0 until month 12 inclusive, linear months 13..60, 48 from month 60+.
+    /// @notice Redeem unlock numerator over 60: 0 until month 12 inclusive, linear months 13..72, 60 from month 72+.
     function redeemUnlockNumerator(uint256 m) public pure returns (uint256) {
         if (m <= CLIFF_MONTHS) return 0;
         if (m >= CLIFF_MONTHS + VEST_MONTHS) return VEST_MONTHS;
@@ -112,7 +112,7 @@ contract FounderLock {
     }
 
     /// @notice Claims Commitment tokens. Syncs FounderPool first so vested tranches are up to date.
-    ///         Claimable only from month 24 onward.
+    ///         Claimable only from month 36 onward.
     function claimCommitment() external {
         if (msg.sender != founder) revert OnlyFounder();
         if (_lock != 1) revert Reentrancy();

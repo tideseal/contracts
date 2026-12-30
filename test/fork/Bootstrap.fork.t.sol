@@ -39,15 +39,15 @@ contract BootstrapForkTest is Test {
         address tseaAddr = vm.computeCreateAddress(address(bootstrap), 1);
         bool tokenIsToken0 = tseaAddr < WBNB;
 
-        // BNB snapshot: $458. Initial FDV $500k -> $0.0005/TSEA; range up to FDV $250M -> $0.25/TSEA.
-        // Both orientations round FDV down (<= target): token0 floors WBNB/TSEA, token1 ceils the
-        // inverted price -> ticks 75150..137300. Effective launch FDV $499,229.64 and strike
-        // 1,090,021,054,599 wei per TSEA (from effective tick -137300 / 137300).
-        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75150);
-        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137300);
+        // Spec v1.4: BNB snapshot $458. Initial FDV $50k -> $0.00005/TSEA; range up to FDV $250M.
+        // Both orientations round FDV down: token0 floors WBNB/TSEA (-160350..-75150), token1 ceils
+        // the inverted price (75150..160350). Effective launch FDV $49,808.29, upper $249,635,084.13,
+        // strike 108,751,725,172 wei per TSEA (effective tick -160350 / 160350).
+        int24 tickLower = tokenIsToken0 ? int24(-160350) : int24(75150);
+        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(160350);
         int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
         uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
-        uint256 strike = 1_090_021_054_599;
+        uint256 strike = 108_751_725_172;
 
         Bootstrap.DeployConfig memory cfg = Bootstrap.DeployConfig({
             wbnb: WBNB,
@@ -89,7 +89,7 @@ contract BootstrapForkTest is Test {
         assertLe(1_000_000_000e18 - supplyAfterDeploy, 1e6);
         assertGe(supplyAfterDeploy, 1_000_000_000e18 - 1e6);
         assertEq(t.balanceOf(address(bootstrap)), 0);
-        assertEq(t.balanceOf(bootstrap.founderPool()), 50_000_000e18);
+        assertEq(t.balanceOf(bootstrap.founderPool()), 30_000_000e18);
 
         // contracts wired at the predicted CREATE addresses
         assertEq(bootstrap.feeRouter(), vm.computeCreateAddress(address(bootstrap), 2));
@@ -124,7 +124,7 @@ contract BootstrapForkTest is Test {
 
         // FounderPool initial state
         FounderPool fp = FounderPool(bootstrap.founderPool());
-        assertEq(fp.redeemRemaining(), 30_000_000e18);
+        assertEq(fp.redeemRemaining(), 10_000_000e18);
         assertEq(fp.commitmentUnvested(), 20_000_000e18);
         assertEq(fp.month(), 0);
 
