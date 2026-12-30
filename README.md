@@ -1,3 +1,7 @@
+<p align="center">
+  <img src="docs/assets/banner.png" alt="TIDESEAL — $TSEA on BNB Chain" width="100%">
+</p>
+
 # TIDESEAL Contracts ($TSEA)
 
 > **Status: M1 build — pre-audit, not deployed. No TSEA token exists on mainnet yet.**
