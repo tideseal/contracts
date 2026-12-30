@@ -15,6 +15,6 @@ interface IFounderPool {
 }
 
 interface IFounderLock {
-    function notifyTebus(uint256 amount) external;
-    function notifyKomitmen(uint256 amount) external;
+    function notifyRedeem(uint256 amount) external;
+    function notifyCommitment(uint256 amount) external;
 }

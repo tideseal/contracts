@@ -80,6 +80,8 @@ interface IPancakeV3Pool {
         returns (int56[] memory tickCumulatives, uint160[] memory secondsPerLiquidityCumulativeX128s);
 
     function increaseObservationCardinalityNext(uint16 observationCardinalityNext) external;
+
+    function liquidity() external view returns (uint128);
 }
 
 interface ISwapRouter {

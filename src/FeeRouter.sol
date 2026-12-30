@@ -6,7 +6,7 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {IBurnable} from "./interfaces/ITideseal.sol";
 
 /// @title FeeRouter
-/// @notice Immutable splitter for TSEA/WBNB fees collected by FeeVault (and WBNB from Tebus payments).
+/// @notice Immutable splitter for TSEA/WBNB fees collected by FeeVault (and WBNB from Redeem payments).
 /// @dev TSEA side: 100% burned. WBNB side (bps of 10,000): 9,000 BurnEngine / 500 OpsVault /
 ///      300 BountyVault / 200 CommunityVault. Rounding dust goes to BurnEngine.
 ///      No owner, no upgrade, no LP top-up, no arbitrary calls.

@@ -112,8 +112,8 @@ contract BootstrapForkTest is Test {
 
         // FounderPool initial state
         FounderPool fp = FounderPool(bootstrap.founderPool());
-        assertEq(fp.tebusRemaining(), 30_000_000e18);
-        assertEq(fp.komitmenUnvested(), 20_000_000e18);
+        assertEq(fp.redeemRemaining(), 30_000_000e18);
+        assertEq(fp.commitmentUnvested(), 20_000_000e18);
         assertEq(fp.month(), 0);
 
         // permissionless collect with zero fees must not revert and must call FeeRouter.route()

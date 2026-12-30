@@ -56,54 +56,54 @@ contract FounderPoolTest is Test {
     }
 
     function test_InitialState() public view {
-        assertEq(pool.tebusRemaining(), T0);
-        assertEq(pool.komitmenUnvested(), K0);
+        assertEq(pool.redeemRemaining(), T0);
+        assertEq(pool.commitmentUnvested(), K0);
         assertEq(pool.lastVestMonth(), 0);
         assertEq(pool.month(), 0);
         assertEq(token.balanceOf(address(pool)), T0 + K0);
     }
 
-    function test_SyncAtMonth12MovesKomitmenToLock() public {
+    function test_SyncAtMonth12MovesCommitmentToLock() public {
         _warpMonth(12);
 
         vm.prank(alice);
         pool.sync();
 
         assertEq(pool.lastVestMonth(), 12);
-        assertApproxEqAbs(pool.komitmenUnvested(), 18_000_000e18, 1e12);
-        assertApproxEqAbs(lock.komitmenVested(), 2_000_000e18, 1e12);
-        assertEq(pool.tebusRemaining(), T0);
-        assertEq(token.balanceOf(address(pool)), pool.tebusRemaining() + pool.komitmenUnvested());
-        assertEq(token.balanceOf(address(lock)), lock.komitmenVested());
+        assertApproxEqAbs(pool.commitmentUnvested(), 18_000_000e18, 1e12);
+        assertApproxEqAbs(lock.commitmentVested(), 2_000_000e18, 1e12);
+        assertEq(pool.redeemRemaining(), T0);
+        assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
+        assertEq(token.balanceOf(address(lock)), lock.commitmentVested());
 
-        uint256 kBefore = pool.komitmenUnvested();
+        uint256 kBefore = pool.commitmentUnvested();
         pool.sync();
-        assertEq(pool.komitmenUnvested(), kBefore);
+        assertEq(pool.commitmentUnvested(), kBefore);
         assertEq(pool.lastVestMonth(), 12);
     }
 
-    function test_KomitmenLockedUntilMonth24() public {
+    function test_CommitmentLockedUntilMonth24() public {
         _warpMonth(23);
         vm.prank(founder);
         vm.expectRevert(FounderLock.NothingToClaim.selector);
-        lock.claimKomitmen();
+        lock.claimCommitment();
 
         pool.sync();
-        assertApproxEqAbs(lock.komitmenVested(), (K0 * 23) / 120, 1e12);
-        assertEq(lock.claimableKomitmen(), 0);
+        assertApproxEqAbs(lock.commitmentVested(), (K0 * 23) / 120, 1e12);
+        assertEq(lock.claimableCommitment(), 0);
 
         _warpMonth(24);
         vm.prank(founder);
-        lock.claimKomitmen();
+        lock.claimCommitment();
 
         uint256 claimed = token.balanceOf(founder);
         assertApproxEqAbs(claimed, (K0 * 24) / 120, 1e12);
-        assertEq(lock.komitmenClaimed(), claimed);
-        assertEq(lock.claimableKomitmen(), 0);
-        assertEq(token.balanceOf(address(pool)), pool.tebusRemaining() + pool.komitmenUnvested());
+        assertEq(lock.commitmentClaimed(), claimed);
+        assertEq(lock.claimableCommitment(), 0);
+        assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
     }
 
-    function test_ExerciseTebusQuotaPaymentAndLock() public {
+    function test_ExerciseRedeemQuotaPaymentAndLock() public {
         uint256 quota = T0 / 120;
         uint256 cost = (quota * STRIKE) / 1e18;
         vm.deal(founder, 10 ether);
@@ -111,77 +111,77 @@ contract FounderPoolTest is Test {
 
         vm.prank(alice);
         vm.expectRevert(FounderPool.OnlyFounder.selector);
-        pool.exerciseTebus{value: cost}(1e18);
+        pool.exerciseRedeem{value: cost}(1e18);
 
         vm.prank(founder);
         vm.expectRevert(FounderPool.OverQuota.selector);
-        pool.exerciseTebus{value: cost}(quota + 1);
+        pool.exerciseRedeem{value: cost}(quota + 1);
 
         vm.prank(founder);
         vm.expectRevert(FounderPool.BadValue.selector);
-        pool.exerciseTebus{value: cost - 1}(quota);
+        pool.exerciseRedeem{value: cost - 1}(quota);
 
         vm.prank(founder);
-        pool.exerciseTebus{value: cost}(quota);
+        pool.exerciseRedeem{value: cost}(quota);
 
-        assertEq(pool.tebusRemaining(), T0 - quota);
-        assertEq(lock.tebusTotal(), quota);
+        assertEq(pool.redeemRemaining(), T0 - quota);
+        assertEq(lock.redeemTotal(), quota);
         assertEq(token.balanceOf(address(lock)), quota);
         assertEq(wbnb.balanceOf(address(router)), cost);
         assertEq(router.routeCalls(), 1);
-        assertEq(token.balanceOf(address(pool)), pool.tebusRemaining() + pool.komitmenUnvested());
+        assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
 
         // same month: the monthly cap was already fully used, so no further exercise is allowed
         vm.prank(founder);
         vm.expectRevert(FounderPool.OverQuota.selector);
-        pool.exerciseTebus{value: cost}(1e18);
+        pool.exerciseRedeem{value: cost}(1e18);
 
-        // next month: new cap from remaining Tebus / remaining months
+        // next month: new cap from remaining Redeem / remaining months
         _warpMonth(1);
         uint256 quotaNext = (T0 - quota) / 119;
         uint256 costNext = (quotaNext * STRIKE) / 1e18;
         vm.prank(founder);
-        pool.exerciseTebus{value: costNext}(quotaNext);
-        assertEq(pool.tebusRemaining(), T0 - quota - quotaNext);
-        assertEq(lock.tebusTotal(), quota + quotaNext);
+        pool.exerciseRedeem{value: costNext}(quotaNext);
+        assertEq(pool.redeemRemaining(), T0 - quota - quotaNext);
+        assertEq(lock.redeemTotal(), quota + quotaNext);
     }
 
-    function test_TebusVestingFollowsLaunchDate() public {
+    function test_RedeemVestingFollowsLaunchDate() public {
         uint256 quota = T0 / 120;
         uint256 cost = (quota * STRIKE) / 1e18;
         vm.deal(founder, 10 ether);
         vm.prank(founder);
-        pool.exerciseTebus{value: cost}(quota);
+        pool.exerciseRedeem{value: cost}(quota);
 
         _warpMonth(12);
-        assertEq(lock.claimableTebus(), 0);
+        assertEq(lock.claimableRedeem(), 0);
         vm.prank(founder);
         vm.expectRevert(FounderLock.NothingToClaim.selector);
-        lock.claimTebus();
+        lock.claimRedeem();
 
         _warpMonth(13);
-        uint256 c1 = lock.claimableTebus();
+        uint256 c1 = lock.claimableRedeem();
         assertEq(c1, (quota * 1) / 48);
         vm.prank(founder);
-        lock.claimTebus();
-        assertEq(lock.tebusReleased(), c1);
+        lock.claimRedeem();
+        assertEq(lock.redeemReleased(), c1);
 
         _warpMonth(24);
         uint256 entitled = (quota * 12) / 48;
-        assertEq(lock.tebusEntitlement(), entitled);
-        uint256 c2 = lock.claimableTebus();
+        assertEq(lock.redeemEntitlement(), entitled);
+        uint256 c2 = lock.claimableRedeem();
         assertEq(c2, entitled - c1);
         vm.prank(founder);
-        lock.claimTebus();
-        assertEq(lock.tebusReleased(), entitled);
+        lock.claimRedeem();
+        assertEq(lock.redeemReleased(), entitled);
 
         _warpMonth(60);
         vm.prank(founder);
-        lock.claimTebus();
-        assertEq(lock.tebusReleased(), quota);
+        lock.claimRedeem();
+        assertEq(lock.redeemReleased(), quota);
 
         _warpMonth(61);
-        assertEq(lock.claimableTebus(), 0);
+        assertEq(lock.claimableRedeem(), 0);
     }
 
     function test_ExerciseAtMonth24IsImmediately25PercentVested() public {
@@ -191,17 +191,17 @@ contract FounderPoolTest is Test {
         vm.deal(founder, 10 ether);
 
         vm.prank(founder);
-        pool.exerciseTebus{value: cost}(quota);
+        pool.exerciseRedeem{value: cost}(quota);
 
-        assertEq(lock.claimableTebus(), (quota * 12) / 48);
+        assertEq(lock.claimableRedeem(), (quota * 12) / 48);
     }
 
     function test_OnProtocolBurnHaircutMatchesFormula() public {
         _warpMonth(12);
         pool.sync();
 
-        uint256 t = pool.tebusRemaining();
-        uint256 k = pool.komitmenUnvested();
+        uint256 t = pool.redeemRemaining();
+        uint256 k = pool.commitmentUnvested();
         uint256 p = t + k;
         uint256 lockBalBefore = token.balanceOf(address(lock));
         uint256 s = token.totalSupply();
@@ -218,10 +218,10 @@ contract FounderPoolTest is Test {
         vm.prank(engine);
         pool.onProtocolBurn(b, s);
 
-        assertEq(pool.tebusRemaining(), t - xTExp);
-        assertEq(pool.komitmenUnvested(), k - xKExp);
+        assertEq(pool.redeemRemaining(), t - xTExp);
+        assertEq(pool.commitmentUnvested(), k - xKExp);
         assertEq(token.totalSupply(), s - b - xExp);
-        assertEq(token.balanceOf(address(pool)), pool.tebusRemaining() + pool.komitmenUnvested());
+        assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
         assertEq(token.balanceOf(address(lock)), lockBalBefore);
 
         uint256 ratioAfter = (token.balanceOf(address(pool)) * 1e18) / token.totalSupply();
@@ -250,32 +250,32 @@ contract FounderPoolTest is Test {
         pool.onProtocolBurn(b, s);
 
         assertEq(pool.lastVestMonth(), 13);
-        assertApproxEqAbs(lock.komitmenVested(), (K0 * 13) / 120, 1e12);
-        assertEq(token.balanceOf(address(pool)), pool.tebusRemaining() + pool.komitmenUnvested());
-        assertEq(token.balanceOf(address(lock)), lock.komitmenVested());
+        assertApproxEqAbs(lock.commitmentVested(), (K0 * 13) / 120, 1e12);
+        assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
+        assertEq(token.balanceOf(address(lock)), lock.commitmentVested());
     }
 
-    function test_BurnExpiredTebusAtMonth120() public {
+    function test_BurnExpiredRedeemAtMonth120() public {
         _warpMonth(119);
         vm.expectRevert(FounderPool.NotExpired.selector);
-        pool.burnExpiredTebus();
+        pool.burnExpiredRedeem();
 
         _warpMonth(120);
         uint256 supplyBefore = token.totalSupply();
-        uint256 tBefore = pool.tebusRemaining();
+        uint256 tBefore = pool.redeemRemaining();
 
         vm.prank(alice);
-        pool.burnExpiredTebus();
+        pool.burnExpiredRedeem();
 
-        assertEq(pool.tebusRemaining(), 0);
-        assertEq(pool.komitmenUnvested(), 0);
-        assertApproxEqAbs(lock.komitmenVested(), K0, 1e12);
+        assertEq(pool.redeemRemaining(), 0);
+        assertEq(pool.commitmentUnvested(), 0);
+        assertApproxEqAbs(lock.commitmentVested(), K0, 1e12);
         assertEq(token.totalSupply(), supplyBefore - tBefore);
         assertEq(token.balanceOf(address(pool)), 0);
 
         vm.prank(founder);
         vm.expectRevert(FounderPool.WindowClosed.selector);
-        pool.exerciseTebus(1);
+        pool.exerciseRedeem(1);
     }
 
     function test_VoluntaryBurnDoesNotChangePool() public {
@@ -283,8 +283,8 @@ contract FounderPoolTest is Test {
         vm.prank(alice);
         token.burn(1_000e18);
 
-        assertEq(pool.tebusRemaining(), T0);
-        assertEq(pool.komitmenUnvested(), K0);
+        assertEq(pool.redeemRemaining(), T0);
+        assertEq(pool.commitmentUnvested(), K0);
         assertEq(pool.lastVestMonth(), 0);
     }
 }
