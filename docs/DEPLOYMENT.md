@@ -11,6 +11,7 @@ All of these must be true before a mainnet transaction is sent:
 - [ ] Final parameters frozen and the audit commit recorded here; the deployment commit equals the audited commit.
 - [ ] FeeVault ownership verification, full ownership map, and a fork/testnet deployment simulation completed.
 - [ ] Three separate 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault) with independent signers, addresses published before deployment.
+- [ ] Spec v1.4 policies published: E1 (Redeem vesting 12 + 60 months; Commitment claimable month 36), E2 (founder/contributor pay from OpsVault <=40%, invoice + co-signer, WBNB/stable not TSEA), E4 (Tide POL via OpsVault starting once OpsVault has >=0.05 WBNB or at Gate 1, up to 20% of WBNB inflow per month, separate Safe-held LP, monthly disclosure).
 - [ ] Deployer action executed from a hardware wallet on a clean machine, not from Codespaces or this repository.
 - [ ] Oracle growth plan and keeper funded with a small, low-balance hot key (never a Safe signer or the deployer key).
 
@@ -48,24 +49,24 @@ Use the Rust tools to generate the tick parameters from the final BNB/USD snapsh
 
 ```bash
 cargo run -p tideseal-cli -- bootstrap-config \
-  --fdv-start-usd 500000 --fdv-end-usd 250000000 \
+  --fdv-start-usd 50000 --fdv-end-usd 250000000 \
   --bnb-usd 458 --token-position token0
 ```
 
-Example values (TSEA = token0, BNB $458):
+Spec v1.4 deployment example (TSEA = token0, BNB $458 snapshot):
 
 | Field | Value |
 |---|---|
-| Initial FDV target | $500,000 (both orientations tick-rounded **down**, ≤ 0.5% below target) |
-| Effective launch FDV | $499,229.64 |
+| Initial FDV target | $50,000 (both orientations tick-rounded **down**, ≤ 0.5% below target) |
+| Effective launch FDV | $49,808.29 |
 | Effective range upper FDV | $249,635,084.13 (target $250,000,000) |
-| Price target | $0.0005 per TSEA |
-| `tickLower` / `tickUpper` | `-137300` / `-75150` |
-| `expectedTick` | `-137300` |
-| `sqrtPriceX96` | `82717428958085900124796475` |
-| `strikePerTokenWei` | `1,090,021,054,599` wei per whole TSEA (from effective launch tick) |
+| Price target | $0.00005 per TSEA |
+| `tickLower` / `tickUpper` | `-160350` / `-75150` |
+| `expectedTick` | `-160350` |
+| `sqrtPriceX96` | `26127488260606905400530315` |
+| `strikePerTokenWei` | `108,751,725,172` wei per whole TSEA (from effective launch tick) |
 
-For TSEA = token1 the same inputs produce `tickLower = 75150`, `tickUpper = 137300`, `expectedTick = 137300`, `sqrtPriceX96 = 75886083676118338423872741223471`; strike and effective FDVs are identical. Token1 ticks are ceil-aligned so FDV still rounds down. Whether TSEA is token0 or token1 depends on the Bootstrap CREATE address versus WBNB; simulate the deployment to learn the predicted address first, then generate the config for that ordering. Never derive the strike from the raw target price if the tool reports an effective FDV below target.
+For TSEA = token1 the same inputs produce `tickLower = 75150`, `tickUpper = 160350`, `expectedTick = 160350`, `sqrtPriceX96 = 240248954387660391812425877369667`; strike and effective FDVs are identical. Token1 ticks are ceil-aligned so FDV still rounds down. Whether TSEA is token0 or token1 depends on the Bootstrap CREATE address versus WBNB; simulate the deployment to learn the predicted address first, then generate the config for that ordering. Never derive the strike from the raw target price if the tool reports an effective FDV below target, and regenerate both ticks and strike with the final BNB/USD snapshot at deploy time.
 
 BurnEngine parameters:
 
@@ -102,9 +103,9 @@ BurnEngine parameters:
    - `FeeRouter`, `FounderPool`, `FounderLock` are deployed at the predicted addresses.
    - The TSEA/WBNB pool is created and initialized at `sqrtPriceX96`; the current tick must equal `expectedTick`.
    - `BurnEngine` is deployed through `BurnEngineDeployer` and must land at the predicted address.
-   - `NPM.mint` mints the 950,000,000 TSEA single-sided LP NFT directly to the predicted `FeeVault` address with the configured range. Bootstrap records the returned `tokenId`; the caller does **not** receive the NFT.
+   - `NPM.mint` mints the 970,000,000 TSEA single-sided LP NFT directly to the predicted `FeeVault` address with the configured range. Bootstrap records the returned `tokenId`; the caller does **not** receive the NFT.
    - `FeeVault` is deployed with the immutable `tokenId`; its constructor verifies `ownerOf(tokenId) == FeeVault`, pair, and fee tier.
-   - 50,000,000 TSEA is sent to `FounderPool`.
+   - 30,000,000 TSEA is sent to `FounderPool` (10,000,000 Redeem + 20,000,000 Commitment).
    - Any TSEA dust left in Bootstrap (from single-sided mint rounding) is burned.
    - `TidesealDeployed` is emitted. Bootstrap and `BurnEngineDeployer` are single-use afterward.
 6. Observation cardinality is **not** set inside Bootstrap. Grow it with the keeper right after deployment (next section).
@@ -189,7 +190,7 @@ Rules:
 Publish the full list of addresses, transaction hashes, and predicted-vs-actual checks. At minimum verify:
 
 - [ ] `TSEA.totalSupply()` equals 1,000,000,000 TSEA minus at most a few wei of dust burned by Bootstrap (fork test observed 921 wei dust).
-- [ ] `TSEA.balanceOf(FounderPool)` == 50,000,000 TSEA; `redeemRemaining` == 30,000,000; `commitmentUnvested` == 20,000,000; `month()` == 0.
+- [ ] `TSEA.balanceOf(FounderPool)` == 30,000,000 TSEA; `redeemRemaining` == 10,000,000; `commitmentUnvested` == 20,000,000; `month()` == 0; `FounderLock.VEST_MONTHS()` == 60 and `COMMITMENT_LOCK_MONTHS()` == 36.
 - [ ] `FeeVault.tokenId()` equals the minted token ID; `NPM.ownerOf(tokenId)` == `FeeVault`.
 - [ ] `FeeVault` is the LP position owner and `NPM.positions(tokenId)` reports the expected TSEA/WBNB pair, fee 2500, tickLower, tickUpper, and liquidity > 0.
 - [ ] Pool `slot0`: `sqrtPriceX96` equals config, current tick equals `expectedTick`, `observationCardinalityNext` >= 1 before growth and 16,000 after the runbook.
@@ -213,7 +214,7 @@ Latest results on 31 December 2026:
 
 - Unit + invariants: 49 passing without fork env (47 unit test functions + 2 invariant suites / 4 invariants; TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11). Invariants cover FeeRouter conservation and FounderPool/FounderLock solvency/accounting only.
 - Slither 0.11.6: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run.
-- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified. Fork configs use the effective tick alignment (token1 ticks 75150..137300) and strike 1,090,021,054,599 wei.
+- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified. Fork configs use the spec v1.4 FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
 - `OracleGrowth.fork.t.sol`: 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.
 - `Integration.fork.t.sol`: 3 passing; real fee flow (140 WBNB swap → 0.238 WBNB LP fees → 90/5/3/2 split), month-1 / epoch-5 settlement with real SwapRouter and Pool, BP1 + FounderLock tranche verified; below-minSpend wait/retry; circuit-breaker skip after a >487-tick rise.
 

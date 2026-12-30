@@ -18,7 +18,7 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 | `src/FeeRouter.sol` | TSEA-side fees burned 100%; WBNB-side split 90% BurnEngine / 5% Ops / 3% Bounty / 2% Community |
 | `src/BurnEngine.sol` | Tide Engine v1: 7-day epochs, WBNB reservoir, 60-min TWAP at the boundary, circuit breaker, `exactOutputSingle`, hard caps, burn |
 | `src/FounderPool.sol` | 3% Redeem (founder-only, fixed strike, monthly quota snapshot, 120-month window) + 2% Commitment (monthly vesting); BP1 pro-rata burn |
-| `src/FounderLock.sol` | Vesting ledger for Redeem (launch-anchored cliff 12 + linear 48 months) and Commitment (claimable from month 24) |
+| `src/FounderLock.sol` | Vesting ledger for Redeem (launch-anchored cliff 12 + linear 60 months, fully vested month 72) and Commitment (claimable from month 36) |
 | `src/Bootstrap.sol` | One-shot deployer (CREATE, no admin): deploys core contracts, initializes the pool, mints the LP position to the predicted FeeVault address |
 | `src/BurnEngineDeployer.sol` | One-shot helper tied to the Bootstrap controller; keeps Bootstrap runtime below the 24,576-byte EIP-170 limit |
 | `src/libraries/TickMath.sol` | Port of Uniswap v3-core TickMath (GPL-2.0-or-later) |
@@ -26,10 +26,10 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 
 ## Key facts
 
-- Supply: 1,000,000,000 TSEA · 95% single-sided LP · 3% Redeem · 2% Commitment. No presale, no public sale.
+- Supply: 1,000,000,000 TSEA · **97% single-sided LP (970M)** · **1% Redeem (10M)** · **2% Commitment (20M)**. No presale, no public sale (spec v1.4 Opsi B).
 - Pool: PancakeSwap v3 TSEA/WBNB, fee tier 0.25% (2500), tick spacing 50.
 - SwapRouter: `0x1b81D678ffb9C0263b24A97847620C99d213eB14` (8-field structs with `deadline`). **Not** the SmartRouter `0x13f4EA83D0bd40E75C8222255bc855a974568Dd4`, whose selectors differ.
-- Initial FDV target: $500,000 at BNB $458, tick-rounded down (≤ 0.5%) for both token orientations; example effective FDV $499,229.64 and strike `1,090,021,054,599` wei per TSEA. LP range up to FDV $250,000,000 (effective example $249,635,084.13).
+- Initial FDV target: **$50,000** at BNB $458, tick-rounded down (≤ 0.5%) for both token orientations; example effective FDV **$49,808.29** and strike **`108,751,725,172`** wei per TSEA (0.00005 USD/TSEA). LP range up to FDV $250,000,000 (effective example $249,635,084.13).
 - Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault. Pancake v3's 68% LP share gives about 0.17% effective LP fee on the 0.25% tier.
 - No admin, no upgrade, no proxy. Three separate 2-of-3 Safe multisigs receive the 10% non-burn WBNB share and are published before deployment.
 

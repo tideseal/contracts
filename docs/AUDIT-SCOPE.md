@@ -72,7 +72,7 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 - `sync()` is idempotent and permissionless; each of 120 months moves `K / (121 - month)`; after 120 months `commitmentUnvested == 0`.
 - BP1: `x <= P`, split `xT = floor(x * T / P)`, `xK = x - xT` with the K cap; `TSEA.totalSupply()` check before and after the engine burn; pool balance never below `T + K`.
 - Redeem: founder-only, fixed strike, monthly cap snapshot (`monthCap`, `monthCapMonth`, `exercisedInMonth`) cannot be bypassed by repeated exercises in the same month; cost round-up/rounding matches `amount * strike / 1e18`; `month == 120` blocks exercise and lets anyone burn the remainder.
-- FounderLock: Redeem vesting `clamp((m - 12) / 48, 0, 1)`; Commitment claimable only at `m >= 24`; only founder can claim; only FounderPool can notify; claims cannot exceed vested amounts; reentrancy safe.
+- FounderLock: Redeem vesting `clamp((m - 12) / 60, 0, 1)` (fully vested at month 72); Commitment claimable only at `m >= 36`; only founder can claim; only FounderPool can notify; claims cannot exceed vested amounts; reentrancy safe.
 - `FounderLock.claimCommitment()` syncs FounderPool first so a stale `K` does not block matured claims.
 
 ### Bootstrap and deployment
@@ -88,7 +88,7 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 2. Can an attacker make `BurnEngine` overspend, spend more than 25% / 2 WBNB, buy more than 5,000,000 TSEA, or make it skip/burn FounderLock tokens?
 3. Can a manipulator profit by pushing the 60-minute TWAP across the boundary? What is the cheapest manipulation that survives the 487-tick breaker, 1.5% slippage headroom, and 0.05 WBNB minimum? Who loses?
 4. Can a griefer cause a denial of service in `collect`, `route`, `settleEpoch`, `sync`, `claim`, or `exerciseRedeem` at acceptable cost? Which paths are permissionless and fail-closed?
-5. Can a malicious founder or leaked founder key extract more than the Redeem quota or claim Commitment before month 24?
+5. Can a malicious founder or leaked founder key extract more than the Redeem quota or claim Commitment before month 36?
 6. Can `Bootstrap` be front-run, replayed, or left in a partially deployed state?
 7. What happens if the pool has no liquidity, the oracle has fewer observations than the window needs, or the swap route runs out of TSEA?
 8. Are there selector clashes or unsafe external calls in `Bootstrap` (NPM `mint`, low-level approvals, predicted address calls)?
@@ -102,7 +102,8 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 - `Bootstrap` delegates `BurnEngine` deployment to `BurnEngineDeployer` because inlining it pushed runtime above 24,576 bytes. `BurnEngine`'s address is predicted from the helper's nonce 1.
 - `increaseObservationCardinalityNext` was removed from `Bootstrap`: PancakeSwap v3 writes every slot upfront, so 16,000 slots cannot fit in one transaction. Oracle growth is a separate chunked runbook in `DEPLOYMENT.md`.
 - `ISwapRouter` targets the SwapRouter at `0x1b81...`, not the SmartRouter at `0x13f4...`.
-- Parameter generator fixes before freeze: token1 ticks are ceil-aligned (`75150..137300` for the $500k/$250M example) so effective FDV rounds down in both token orientations; `strikePerTokenWei` is derived from the effective launch tick (`1,090,021,054,599` wei at BNB $458), not the raw target price. The Rust `tide_engine_quote` mirrors the v1.3 `effectiveIn` slippage headroom.
+- Spec v1.4 changes to review: allocation 97% LP (970M) / 1% Redeem (10M) / 2% Commitment (20M); FDV $50k deployment example; E1 locks (Redeem cliff 12 + linear 60 months, Commitment claimable month 36); Bootstrap LP_AMOUNT/FOUNDER_POOL_AMOUNT constants; E2 founder pay and E4 Tide POL are off-chain policies (OpsVault Safe) with no core contract code.
+- Parameter generator fixes before freeze: token1 ticks are ceil-aligned (`75150..160350` for the $50k/$250M example) so effective FDV rounds down in both token orientations; `strikePerTokenWei` is derived from the effective launch tick (`108,751,725,172` wei at BNB $458), not the raw target price. The Rust `tide_engine_quote` mirrors the v1.3 `effectiveIn` slippage headroom.
 - `BurnEngine` constructor now rejects `startTime == 0`, `maxSlippageBps == 0`, and a code-less `pool` (in addition to the earlier checks).
 
 ## Test matrix and evidence

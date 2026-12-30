@@ -28,7 +28,7 @@ The core contracts have no owner, no upgrade path, and no proxy. Every privilege
 | `Bootstrap` | `deploy(cfg)` | Immutable `deployer` (the constructor caller), once | Deploys the full system and initializes the pool/LP. Others revert `NotDeployer()`; a second call reverts `AlreadyDone()`. No power after it completes. |
 | `BurnEngineDeployer` | `deployBurnEngine(...)` | `controller` (the Bootstrap), once | Deploys `BurnEngine` at a predictable CREATE address. |
 
-The only off-chain privileged roles are the three 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault) that receive fixed shares of WBNB fees. They have no control over `TSEA`, `FeeVault`, `FeeRouter`, `BurnEngine`, `FounderPool`, or `FounderLock`. Signer addresses must be published before deployment; one signer per Safe is the founder and two must be independent.
+The only off-chain privileged roles are the three 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault) that receive fixed shares of WBNB fees. They have no control over `TSEA`, `FeeVault`, `FeeRouter`, `BurnEngine`, `FounderPool`, or `FounderLock`. Signer addresses must be published before deployment; one signer per Safe is the founder and two must be independent. Spec v1.4 off-chain policies: E2 founder/contributor pay from OpsVault (<=40%, invoice + co-signer, WBNB/stable not TSEA) and E4 Tide POL via OpsVault (up to 20% of WBNB inflow per month, once OpsVault has >=0.05 WBNB or at Gate 1, LP NFT held by OpsVault Safe, monthly disclosure; not a price floor).
 
 ## Core invariants
 
