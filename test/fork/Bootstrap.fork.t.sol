@@ -1,0 +1,123 @@
+// SPDX-License-Identifier: MIT
+pragma solidity 0.8.30;
+
+import {Test} from "forge-std/Test.sol";
+import {TSEA} from "../../src/TSEA.sol";
+import {Bootstrap} from "../../src/Bootstrap.sol";
+import {BurnEngineDeployer} from "../../src/BurnEngineDeployer.sol";
+import {FeeVault} from "../../src/FeeVault.sol";
+import {FounderPool} from "../../src/FounderPool.sol";
+import {TickMath} from "../../src/libraries/TickMath.sol";
+import {IPancakeV3Pool, INonfungiblePositionManager} from "../../src/interfaces/IPancakeV3.sol";
+
+/// @notice Fork test of the full one-shot Bootstrap against real PancakeSwap v3 contracts on BNB Chain.
+/// @dev Run: RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
+///           forge test --match-path "test/fork/*" -vv
+contract BootstrapForkTest is Test {
+    address internal constant WBNB = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c;
+    address internal constant NPM = 0x46A15B0b27311cedF172AB29E4f4766fbE7F4364;
+    address internal constant SWAP_ROUTER = 0x13f4EA83D0bd40E75C8222255bc855a974568Dd4;
+
+    function test_ForkBootstrapEndToEnd() public {
+        if (!vm.envOr("RUN_FORK_TESTS", false)) {
+            vm.skip(true);
+            return;
+        }
+        vm.createSelectFork(vm.envString("BSC_RPC_URL"));
+        vm.deal(address(this), 100 ether);
+
+        address founder = makeAddr("founder");
+        address ops = makeAddr("ops");
+        address bounty = makeAddr("bounty");
+        address community = makeAddr("community");
+
+        Bootstrap bootstrap = new Bootstrap();
+        BurnEngineDeployer deployer = new BurnEngineDeployer(address(bootstrap));
+
+        address tseaAddr = vm.computeCreateAddress(address(bootstrap), 1);
+        bool tokenIsToken0 = tseaAddr < WBNB;
+
+        // BNB snapshot: $458. Initial FDV $500k -> $0.0005/TSEA; range up to FDV $250M -> $0.25/TSEA.
+        // Ticks are aligned to spacing 50 (computed off-chain with the same TickMath math).
+        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75100);
+        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137250);
+        int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
+        uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
+        uint256 strike = 1_091_703_056_768; // (500_000 * 1e18) / (1e9 * 458)
+
+        Bootstrap.DeployConfig memory cfg = Bootstrap.DeployConfig({
+            wbnb: WBNB,
+            npm: NPM,
+            swapRouter: SWAP_ROUTER,
+            burnEngineDeployer: address(deployer),
+            opsVault: ops,
+            bountyVault: bounty,
+            communityVault: community,
+            founder: founder,
+            strikePerTokenWei: strike,
+            sqrtPriceX96: sqrtPriceX96,
+            expectedTick: expectedTick,
+            tickLower: tickLower,
+            tickUpper: tickUpper,
+            epochDuration: 7 days,
+            twapWindow: 3600,
+            maxSettleDelay: 1800,
+            minSpend: 0.05 ether,
+            spendBps: 2500,
+            maxSpendPerEpoch: 2 ether,
+            maxBuyPerEpoch: 5_000_000e18,
+            maxSlippageBps: 150,
+            maxTwapRiseTicks: 487,
+            deadlineWindow: 300
+        });
+
+        uint256 gasBefore = gasleft();
+        bootstrap.deploy(cfg);
+        emit log_named_uint("bootstrap.deploy gas used", gasBefore - gasleft());
+
+        // token & supply
+        TSEA t = TSEA(bootstrap.tsea());
+        assertEq(address(t), tseaAddr);
+        assertEq(t.name(), "TIDESEAL");
+        assertEq(t.symbol(), "TSEA");
+        assertEq(t.totalSupply(), 1_000_000_000e18);
+        assertEq(t.balanceOf(address(bootstrap)), 0);
+        assertEq(t.balanceOf(bootstrap.founderPool()), 50_000_000e18);
+
+        // contracts wired at the predicted CREATE addresses
+        assertEq(bootstrap.feeRouter(), vm.computeCreateAddress(address(bootstrap), 2));
+        assertEq(bootstrap.founderPool(), vm.computeCreateAddress(address(bootstrap), 3));
+        assertEq(bootstrap.founderLock(), vm.computeCreateAddress(address(bootstrap), 4));
+        assertEq(bootstrap.feeVault(), vm.computeCreateAddress(address(bootstrap), 5));
+        assertEq(bootstrap.burnEngine(), vm.computeCreateAddress(address(deployer), 1));
+
+        // FeeVault / LP NFT
+        FeeVault fv = FeeVault(bootstrap.feeVault());
+        uint256 tid = bootstrap.tokenId();
+        assertEq(fv.tokenId(), tid);
+        assertEq(INonfungiblePositionManager(NPM).ownerOf(tid), address(fv));
+
+        // pool state
+        address pool = bootstrap.pool();
+        (uint160 sqrtP, int24 curTick, uint16 obsIdx, uint16 card, uint16 cardNext, uint32 feeProtocol, bool unlocked) =
+            IPancakeV3Pool(pool).slot0();
+        obsIdx;
+        card;
+        feeProtocol;
+        unlocked;
+        assertEq(curTick, expectedTick);
+        assertEq(uint256(sqrtP), uint256(sqrtPriceX96));
+        assertEq(cardNext, 16_000);
+        assertGt(IPancakeV3Pool(pool).liquidity(), 0);
+
+        // FounderPool initial state
+        FounderPool fp = FounderPool(bootstrap.founderPool());
+        assertEq(fp.tebusRemaining(), 30_000_000e18);
+        assertEq(fp.komitmenUnvested(), 20_000_000e18);
+        assertEq(fp.month(), 0);
+
+        // permissionless collect with zero fees must not revert and must call FeeRouter.route()
+        fv.collect();
+        assertEq(t.totalSupply(), 1_000_000_000e18);
+    }
+}
