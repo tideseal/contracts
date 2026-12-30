@@ -84,7 +84,21 @@ interface IPancakeV3Pool {
     function liquidity() external view returns (uint128);
 }
 
+/// @dev PancakeSwap v3 SwapRouter at 0x1b81D678ffb9C0263b24A97847620C99d213eB14.
+///      Not the SmartRouter at 0x13f4EA83D0bd40E75C8222255bc855a974568Dd4, whose single-hop
+///      structs omit `deadline` and therefore have different selectors.
 interface ISwapRouter {
+    struct ExactInputSingleParams {
+        address tokenIn;
+        address tokenOut;
+        uint24 fee;
+        address recipient;
+        uint256 deadline;
+        uint256 amountIn;
+        uint256 amountOutMinimum;
+        uint160 sqrtPriceLimitX96;
+    }
+
     struct ExactOutputSingleParams {
         address tokenIn;
         address tokenOut;
@@ -95,6 +109,8 @@ interface ISwapRouter {
         uint256 amountInMaximum;
         uint160 sqrtPriceLimitX96;
     }
+
+    function exactInputSingle(ExactInputSingleParams calldata params) external payable returns (uint256 amountOut);
 
     function exactOutputSingle(ExactOutputSingleParams calldata params) external payable returns (uint256 amountIn);
 }

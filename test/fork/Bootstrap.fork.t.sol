@@ -16,7 +16,9 @@ import {IPancakeV3Pool, INonfungiblePositionManager} from "../../src/interfaces/
 contract BootstrapForkTest is Test {
     address internal constant WBNB = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c;
     address internal constant NPM = 0x46A15B0b27311cedF172AB29E4f4766fbE7F4364;
-    address internal constant SWAP_ROUTER = 0x13f4EA83D0bd40E75C8222255bc855a974568Dd4;
+    // PancakeSwap v3 SwapRouter (8-field exact*Single structs with deadline). The SmartRouter
+    // at 0x13f4EA83D0bd40E75C8222255bc855a974568Dd4 omits deadline and has different selectors.
+    address internal constant SWAP_ROUTER = 0x1b81D678ffb9C0263b24A97847620C99d213eB14;
 
     function test_ForkBootstrapEndToEnd() public {
         if (!vm.envOr("RUN_FORK_TESTS", false)) {
