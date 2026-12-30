@@ -11,6 +11,7 @@ interface IFeeRouter {
 
 interface IFounderPool {
     function sync() external;
+    function onProtocolBurn(uint256 engineBurned, uint256 supplyBefore) external;
 }
 
 interface IFounderLock {

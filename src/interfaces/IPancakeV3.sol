@@ -30,6 +30,11 @@ interface INonfungiblePositionManager {
         payable
         returns (uint256 tokenId, uint128 liquidity, uint256 amount0, uint256 amount1);
 
+    function createAndInitializePoolIfNecessary(address token0, address token1, uint24 fee, uint160 sqrtPriceX96)
+        external
+        payable
+        returns (address pool);
+
     function ownerOf(uint256 tokenId) external view returns (address);
 
     function positions(uint256 tokenId)
