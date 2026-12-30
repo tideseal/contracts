@@ -110,7 +110,7 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 
 | Layer | Command | Current result |
 |---|---|---|
-| Unit + invariant tests | `forge test` | 49 passing (47 unit test functions + 2 invariant suites / 4 invariants; fork tests skipped without env) |
+| Unit + invariant tests | `forge test` | 54 passing (52 unit test functions + 2 invariant suites / 4 invariants; fork tests skipped without env) |
 | Format | `forge fmt --check` | Clean |
 | BSC fork tests | `RUN_FORK_TESTS=1 BSC_RPC_URL=<BSC RPC> forge test --match-path "test/fork/*" -vv` | 5 passing (Bootstrap, oracle growth, 3 integration) |
 | Keeper dry-run | `tideseal-keeper --pool <pool> grow-oracle --target-cardinality 16000 --dry-run` | 500-slot chunk: 11,240,932 gas estimate; 32 chunks: 359,709,824 |

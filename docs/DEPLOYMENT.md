@@ -212,7 +212,7 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com forge test --match-p
 
 Latest results on 31 December 2026:
 
-- Unit + invariants: 49 passing without fork env (47 unit test functions + 2 invariant suites / 4 invariants; TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11). Invariants cover FeeRouter conservation and FounderPool/FounderLock solvency/accounting only.
+- Unit + invariants: 54 passing without fork env (52 unit test functions + 2 invariant suites / 4 invariants; TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3). Invariants cover FeeRouter conservation and FounderPool/FounderLock solvency/accounting; new unit tests cover Bootstrap one-shot/onlyDeployer/bad-config, partial Redeem cumulative quota, and unauthorized lock notifications/claims.
 - Slither 0.11.6: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run.
 - `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified. Fork configs use the spec v1.4 FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
 - `OracleGrowth.fork.t.sol`: 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.

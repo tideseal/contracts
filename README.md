@@ -59,7 +59,7 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
 
 Current results (31 December 2026):
 
-- 47 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11.
+- 52 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3.
 - 2 stateful invariant suites (4 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting, supply/vesting monotonicity (64 runs × 4,096 calls, 0 reverts). Coverage is partial (no BurnEngine/Bootstrap handler yet).
 - 5 BSC fork tests passing: Bootstrap end-to-end; chunked oracle growth + `observe`; fee flow → settle → BP1 integration; below-minSpend retry; circuit-breaker skip.
 - Off-chain math and keeper in [`tideseal/tools`](https://github.com/tideseal/tools) (Rust): 10 core tests + 2 keeper tests.

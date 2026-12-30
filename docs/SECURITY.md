@@ -70,7 +70,7 @@ These are the properties the tests and the audit should keep checking.
 
 | Check | Status |
 |---|---|
-| Foundry unit tests | 47 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11 (includes the FeeRouter fuzz test, 512 runs) |
+| Foundry unit tests | 52 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3 (includes the FeeRouter fuzz test, 512 runs) |
 | Invariant suites | 2 suites / 4 invariant functions passing at 64 runs × 4,096 calls with 0 reverts: `FeeRouterInvariantTest` (conservation, split floors, TSEA supply) and `FounderPoolInvariantTest` (pool solvency, FounderLock accounting, supply/vesting monotonicity). Coverage is partial: no BurnEngine/Bootstrap handler yet |
 | BSC fork tests | 5 passing: Bootstrap end-to-end, chunked oracle growth + `observe`, integration fee flow + settle + BP1, below-minSpend retry, circuit-breaker skip |
 | Rust offline math and keeper (`tideseal/tools`) | 10 core tests and 2 keeper tests passing; clippy `-D warnings`, fmt clean; `tide_engine_quote` mirrors v1.3 `effectiveIn` headroom |
@@ -78,7 +78,7 @@ These are the properties the tests and the audit should keep checking.
 | Spec-to-code review | Internal read-only review PASS WITH NOTES (31 Dec 2026); Medium/Low findings fixed or tracked before audit freeze |
 | Independent human review | Not started (Gate 0) |
 
-All 54 local tests (47 unit + 2 invariant suites + 5 fork tests, the fork tests skipped without env) are green with `forge test`. Fork tests run with `RUN_FORK_TESTS=1 BSC_RPC_URL=<archive-capable BSC RPC> forge test --match-path "test/fork/*"`; they fork BNB Chain mainnet and use real PancakeSwap v3 contracts, not mocks.
+All 59 tests (52 unit + 2 invariant suites + 5 fork tests, the fork tests skipped without env) are green with `forge test`; local run reports 54 passed, 5 skipped without env. Fork tests run with `RUN_FORK_TESTS=1 BSC_RPC_URL=<archive-capable BSC RPC> forge test --match-path "test/fork/*"`; they fork BNB Chain mainnet and use real PancakeSwap v3 contracts, not mocks.
 
 ## Build and license notes
 
