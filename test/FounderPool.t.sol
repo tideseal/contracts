@@ -288,4 +288,48 @@ contract FounderPoolTest is Test {
         assertEq(pool.commitmentUnvested(), K0);
         assertEq(pool.lastVestMonth(), 0);
     }
+
+    function test_PartialRedeemCumulativeQuotaEnforced() public {
+        uint256 cap = T0 / 120;
+        uint256 part = cap / 3;
+        uint256 cost = (part * STRIKE) / 1e18;
+        vm.deal(founder, 10 ether);
+
+        vm.prank(founder);
+        pool.exerciseRedeem{value: cost}(part);
+        vm.prank(founder);
+        pool.exerciseRedeem{value: cost}(part);
+        assertEq(pool.exercisedInMonth(), 2 * part);
+
+        uint256 remaining = cap - 2 * part;
+        uint256 tooMuch = remaining + 1;
+        uint256 tooMuchCost = (tooMuch * STRIKE) / 1e18;
+        vm.prank(founder);
+        vm.expectRevert(FounderPool.OverQuota.selector);
+        pool.exerciseRedeem{value: tooMuchCost}(tooMuch);
+
+        uint256 remainingCost = (remaining * STRIKE) / 1e18;
+        vm.prank(founder);
+        pool.exerciseRedeem{value: remainingCost}(remaining);
+        assertEq(pool.exercisedInMonth(), cap);
+        assertEq(lock.redeemTotal(), cap);
+    }
+
+    function test_UnauthorizedNotifyAndClaimRevert() public {
+        vm.prank(alice);
+        vm.expectRevert(FounderLock.OnlyPool.selector);
+        lock.notifyRedeem(1e18);
+
+        vm.prank(alice);
+        vm.expectRevert(FounderLock.OnlyPool.selector);
+        lock.notifyCommitment(1e18);
+
+        vm.prank(alice);
+        vm.expectRevert(FounderLock.OnlyFounder.selector);
+        lock.claimRedeem();
+
+        vm.prank(alice);
+        vm.expectRevert(FounderLock.OnlyFounder.selector);
+        lock.claimCommitment();
+    }
 }

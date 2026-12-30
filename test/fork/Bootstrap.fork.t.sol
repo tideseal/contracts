@@ -131,5 +131,12 @@ contract BootstrapForkTest is Test {
         // permissionless collect with zero fees must not revert and must call FeeRouter.route()
         fv.collect();
         assertEq(t.totalSupply(), supplyAfterDeploy);
+
+        // one-shot + only-deployer guards hold after a real deployment
+        vm.prank(makeAddr("not-deployer"));
+        vm.expectRevert(Bootstrap.NotDeployer.selector);
+        bootstrap.deploy(cfg);
+        vm.expectRevert(Bootstrap.AlreadyDone.selector);
+        bootstrap.deploy(cfg);
     }
 }
