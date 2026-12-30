@@ -168,6 +168,8 @@ contract IntegrationForkTest is Test {
         uint256 xT;
         uint256 xK;
         uint256 spent;
+        uint256 burnEngineBurned;
+        uint256 burnSupplyBefore;
         bool foundEpochSettled;
         bool foundFounderBurn;
 
@@ -193,8 +195,9 @@ contract IntegrationForkTest is Test {
                     uint256 redeemBurned,
                     uint256 commitmentBurned,,
                 ) = abi.decode(logs[i].data, (uint256, uint256, uint256, uint256, uint256, uint256, uint256));
-                assertEq(engineBurned, bought, "FounderPool sees the engine burn");
-                assertEq(supplyBefore, preSupply, "supplyBefore");
+                // BurnEngine emits EpochSettled after calling FounderPool, so compare after the loop.
+                burnEngineBurned = engineBurned;
+                burnSupplyBefore = supplyBefore;
                 x = totalBurned;
                 xT = redeemBurned;
                 xK = commitmentBurned;
@@ -203,6 +206,8 @@ contract IntegrationForkTest is Test {
         }
         assertTrue(foundEpochSettled, "EpochSettled emitted");
         assertTrue(foundFounderBurn, "FounderPoolBurn emitted");
+        assertEq(burnEngineBurned, bought, "FounderPool sees the engine burn");
+        assertEq(burnSupplyBefore, preSupply, "FounderPool supplyBefore");
 
         // Sync at month 1 moved the first Commitment tranche (20M / 120) into FounderLock.
         uint256 tranche = uint256(20_000_000e18) / d.founderPool.MAX_MONTHS();
