@@ -1,59 +1,83 @@
 # TIDESEAL Contracts ($TSEA)
 
-> **Status: work in progress â€” pre-build / pre-audit. Not deployed. No token exists yet.**
+> **Status: M1 build — pre-audit, not deployed. No TSEA token exists on mainnet yet.**
 > Nothing in this repository is an offer, a solicitation, or financial advice. Do not send funds to any address claiming to be TIDESEAL before the official deployment record is published here.
 
 Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-supply token with a collect-only LP fee vault, an immutable fee router, a deterministic TWAP buyback-and-burn engine, and a time-locked founder alignment pool.
 
-## Planned contracts (spec v1.2)
+## Contracts
 
 | File | Role |
 |---|---|
-| `src/TSEA.sol` | BEP-20 token, fixed 1,000,000,000 supply, own `burn(uint256)`, no owner/mint/tax/proxy |
-| `src/FeeVault.sol` | Holds the PancakeSwap v3 LP NFT (`tokenId` immutable); only `collect()` fees to FeeRouter |
+| `src/TSEA.sol` | BEP-20 token, fixed 1,000,000,000 supply, own `burn(uint256)`, no owner/mint/tax/blacklist/pause/proxy |
+| `src/FeeVault.sol` | Holds the PancakeSwap v3 LP NFT (`tokenId` immutable); `collect()` only forwards fees to `FeeRouter` |
 | `src/FeeRouter.sol` | TSEA-side fees burned 100%; WBNB-side split 90% BurnEngine / 5% Ops / 3% Bounty / 2% Community |
-| `src/BurnEngine.sol` | Deterministic epochs, WBNB reservoir, 60-min TWAP at epoch boundary + circuit breaker, `exactOutputSingle` buyback, burn |
-| `src/FounderPool.sol` | 3% Redeem (founder-only allowlist, launch-price, 120-month window) + 2% Commitment (monthly vesting); BP1 pro-rata burn |
+| `src/BurnEngine.sol` | Tide Engine v1: 7-day epochs, WBNB reservoir, 60-min TWAP at the boundary, circuit breaker, `exactOutputSingle`, hard caps, burn |
+| `src/FounderPool.sol` | 3% Redeem (founder-only, fixed strike, monthly quota snapshot, 120-month window) + 2% Commitment (monthly vesting); BP1 pro-rata burn |
 | `src/FounderLock.sol` | Vesting ledger for Redeem (launch-anchored cliff 12 + linear 48 months) and Commitment (claimable from month 24) |
 | `src/Bootstrap.sol` | One-shot deployer (CREATE, no admin): deploys core contracts, initializes the pool, mints the LP position to the predicted FeeVault address |
+| `src/BurnEngineDeployer.sol` | One-shot helper tied to the Bootstrap controller; keeps Bootstrap runtime below the 24,576-byte EIP-170 limit |
+| `src/libraries/TickMath.sol` | Port of Uniswap v3-core TickMath (GPL-2.0-or-later) |
+| `src/interfaces/` | Local interfaces for TSEA/FeeRouter/FounderPool/FounderLock and PancakeSwap v3 |
 
 ## Key facts
 
-- Supply: 1,000,000,000 TSEA Â· 95% single-sided LP Â· 3% Redeem Â· 2% Commitment
-- Pool: PancakeSwap v3 TSEA/WBNB, fee tier 0.25%
-- Initial FDV target: $500,000 (tick-rounded â‰¤ 0.5%) Â· LP range up to $250,000,000
-- Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault
-- No admin, no upgrade, no proxy, no presale, no public sale
+- Supply: 1,000,000,000 TSEA · 95% single-sided LP · 3% Redeem · 2% Commitment. No presale, no public sale.
+- Pool: PancakeSwap v3 TSEA/WBNB, fee tier 0.25% (2500), tick spacing 50.
+- SwapRouter: `0x1b81D678ffb9C0263b24A97847620C99d213eB14` (8-field structs with `deadline`). **Not** the SmartRouter `0x13f4EA83D0bd40E75C8222255bc855a974568Dd4`, whose selectors differ.
+- Initial FDV target: $500,000 at BNB $458 (tick-rounded ≤ 0.5%) · LP range up to $250,000,000.
+- Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault. Pancake v3's 68% LP share gives about 0.17% effective LP fee on the 0.25% tier.
+- No admin, no upgrade, no proxy. Three separate 2-of-3 Safe multisigs receive the 10% non-burn WBNB share and are published before deployment.
 
-## Build & test
+## Documentation
 
-Built on **Foundry** (v1.11.0, solc 0.8.30, OpenZeppelin 5.7.0). The repository ships a devcontainer so the heavy build/test can run in **GitHub Codespaces** (Ubuntu, 2-core is enough for unit tests; invariants run in CI).
+| Document | What is inside |
+|---|---|
+| [`docs/TOKENOMICS.md`](docs/TOKENOMICS.md) | Allocation, pool and price, fee flow, Tide Engine rules, FounderPool/FounderLock, BP1 worked example |
+| [`docs/SECURITY.md`](docs/SECURITY.md) | Permissions table, invariants, external assumptions, known limitations, validation status |
+| [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md) | In/out of scope, threat model, invariants, fork evidence, Gate 0 exit criteria |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Frozen parameters, Bootstrap sequence, chunked oracle runbook, keeper operation, post-deploy verification |
+
+## Build and test
+
+Built with Foundry (v1.11.0), solc 0.8.30, OpenZeppelin Contracts 5.7.0, optimizer 200, `via_ir = true`, EVM `cancun`. The repository ships a devcontainer so builds and fork tests can run in GitHub Codespaces.
 
 ```bash
 forge build
 forge test
 forge fmt --check
+
+# BSC fork tests (real PancakeSwap v3 pool, NPM, SwapRouter)
+# They are skipped automatically unless RUN_FORK_TESTS is set.
+RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
+  forge test --match-path "test/fork/*" -vv
 ```
 
-> Mainnet keys never go into Codespaces. Deployment is only done after independent audit (Gate 0), from a hardware wallet, with the audited commit.
+Current results (31 December 2026):
+
+- 47 unit tests passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11.
+- 5 BSC fork tests passing: Bootstrap end-to-end; chunked oracle growth + `observe`; fee flow → settle → BP1 integration; below-minSpend retry; circuit-breaker skip.
+- Off-chain math and keeper in [`tideseal/tools`](https://github.com/tideseal/tools) (Rust): 9 core tests + 2 keeper tests.
+
+> Mainnet keys never go into Codespaces. Deployment happens only after independent audit (Gate 0), from a hardware wallet, with the audited commit recorded in `docs/DEPLOYMENT.md`.
 
 ## Repository layout
 
-```
-src/        contracts
-test/       unit, fuzz, invariant, fork tests
-script/     deploy / setup / simulation scripts (Foundry)
-docs/       tokenomics, security, audit scope, deployment record
-.devcontainer/  Codespaces definition (Foundry 1.11.0 + Node 22)
-.github/workflows/  CI
+```text
+src/                 contracts, interfaces, TickMath
+test/                unit tests and test/fork/*.fork.t.sol (BSC fork)
+docs/                TOKENOMICS, SECURITY, AUDIT-SCOPE, DEPLOYMENT
+.devcontainer/       Codespaces definition (Foundry 1.11.0 + Node 22)
+.github/workflows/   CI (fmt, build, unit tests)
 ```
 
 ## Security
 
-- Not audited yet. Do not claim "audited" until an audit report over the deployed commit is published.
+- Not audited yet. Do not call TSEA, these contracts, or this repository "audited" until an independent report over the deployed commit is published.
 - No private keys, seeds, or `.env` files in this repository.
 - Third-party agent skills are kept in a private maintenance repo, never here.
+- See [`docs/SECURITY.md`](docs/SECURITY.md) for private disclosure guidance and known limitations.
 
 ## License
 
-MIT â€” see `LICENSE`.
+MIT for project files; see `LICENSE`. `src/libraries/TickMath.sol` is ported from Uniswap v3-core and is licensed **GPL-2.0-or-later** (see its SPDX header). The Rust constants in `tideseal/tools` that are derived from TickMath keep the same origin note.

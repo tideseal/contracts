@@ -1,0 +1,86 @@
+# Security
+
+> Status: **not audited, not deployed**. Gate 0 in the TIDESEAL Roadmap has not closed. Do not describe TSEA, these contracts, or this repository as audited until an independent report over the deployed commit is published and linked here.
+
+## Reporting a vulnerability
+
+- Do not open a public issue for an exploitable bug.
+- Use GitHub's private vulnerability reporting (Security Advisories) on `tideseal/contracts` when it is enabled for the repository.
+- Include the affected file and commit, a minimal reproduction, and the impact. Test-only helpers and gas griefing are still useful, but label them clearly.
+- There is no paid bug bounty program yet. Bounty policy and funding are decided before Gate 1.
+
+## Trust model and permissions
+
+The core contracts have no owner, no upgrade path, and no proxy. Every privileged-looking function is either permissionless or tied to an immutable role that cannot be changed after deployment.
+
+| Contract | Function | Who can call it | What it can do |
+|---|---|---|---|
+| `TSEA` | `burn(amount)` | Any holder | Burns the caller's own TSEA. No mint, pause, blacklist, or owner. |
+| `FeeVault` | `collect()` | Anyone | Calls `NPM.collect` for the fixed `tokenId` straight to `FeeRouter`, then calls `FeeRouter.route()`. |
+| `FeeRouter` | `route()` | Anyone | Burns all TSEA it holds; splits all WBNB it holds 90/5/3/2. No arbitrary calls. |
+| `BurnEngine` | `settleEpoch()` | Anyone | Buys TSEA with its own WBNB under TWAP, breaker, spend, output, and slippage limits; burns it; calls `FounderPool.onProtocolBurn`. |
+| `FounderPool` | `sync()` | Anyone | Moves matured Commitment tranches to `FounderLock`. Idempotent. |
+| `FounderPool` | `exerciseRedeem(amount)` | `founder` only | Sells Redeem tokens at the fixed strike, capped by the monthly quota snapshot. |
+| `FounderPool` | `burnExpiredRedeem()` | Anyone | From month 120, burns Redeem tokens that were never exercised. |
+| `FounderPool` | `onProtocolBurn(B, S)` | `burnEngine` only | Verifies supply and burns the pro-rata founder share. |
+| `FounderLock` | `notifyRedeem` / `notifyCommitment` | `FounderPool` only | Updates vesting ledgers after tokens arrive. |
+| `FounderLock` | `claimRedeem()` / `claimCommitment()` | `founder` only | Transfers vested tokens to the founder. |
+| `Bootstrap` | `deploy(cfg)` | Anyone, once | Deploys the full system and initializes the pool/LP. No power after it completes. |
+| `BurnEngineDeployer` | `deployBurnEngine(...)` | `controller` (the Bootstrap), once | Deploys `BurnEngine` at a predictable CREATE address. |
+
+The only off-chain privileged roles are the three 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault) that receive fixed shares of WBNB fees. They have no control over `TSEA`, `FeeVault`, `FeeRouter`, `BurnEngine`, `FounderPool`, or `FounderLock`. Signer addresses must be published before deployment; one signer per Safe is the founder and two must be independent.
+
+## Core invariants
+
+These are the properties the tests and the audit should keep checking.
+
+1. **Supply:** `TSEA.totalSupply()` starts at 1,000,000,000 TSEA minus any wei dust burned by Bootstrap after the single-sided LP mint. It can only decrease, through `TSEA.burn`.
+2. **Fee split:** for any WBNB amount routed, `toOps = floor(amount * 500 / 10000)`, `toBounty = floor(amount * 300 / 10000)`, `toCommunity = floor(amount * 200 / 10000)`, and `toEngine = amount - toOps - toBounty - toCommunity`.
+3. **FounderPool solvency:** `TSEA.balanceOf(FounderPool) == redeemRemaining + commitmentUnvested` after every state-changing call, except for unsolicited donations.
+4. **FounderLock accounting:** `TSEA.balanceOf(FounderLock) == redeemTotal + commitmentVested - redeemReleased - commitmentClaimed`; notifications come only from `FounderPool`.
+5. **BP1:** after `sync()`, with `P = redeemRemaining + commitmentUnvested`, `x = min(P, P * B / (S - P))` where `S` is supply before the engine burn; `xT = floor(x * T / P)`, `xK = x - xT` with the K cap; FounderLock balances are untouched.
+6. **Redeem quota:** cumulative `exerciseRedeem` in one month never exceeds the snapshot `monthCap = T / (120 - m)` taken at the first exercise of that month; cost equals `amount * strikePerTokenWei / 1e18`; the window closes at month 120.
+7. **Tide Engine limits:** spend never exceeds `min(reservoir * 25%, 2 WBNB)`; output never exceeds `5,000,000 TSEA`; the WBNB actually spent never exceeds `amountInMax` and `amountInMax <= spend`; received TSEA equals `desiredOut`; state does not move on revert.
+8. **Settlement finality:** `lastFinalizedEpoch` only increases; TWAP baseline `lastTseaTick` and `lastTwapSet` update only on a buy or a breaker skip, never on an expired epoch or a below-minSpend no-op.
+9. **Bootstrap atomicity:** if any step of `Bootstrap.deploy` fails, nothing is left deployed; the Bootstrap and `BurnEngineDeployer` cannot be reused.
+10. **Code size:** every deployed runtime is under the EIP-170 limit of 24,576 bytes (`Bootstrap` uses `BurnEngineDeployer` to stay under it).
+
+## External dependencies and assumptions
+
+- **OpenZeppelin Contracts 5.7.0** (`ERC20`, `SafeERC20`, `Math`, `ReentrancyGuard` not used; hand-rolled locks). Bugs in the pinned library are assumed out of scope, but reviewers should check how it is used.
+- **PancakeSwap v3** Factory, NonfungiblePositionManager, Pool (fee 2500), and SwapRouter at `0x1b81D678ffb9C0263b24A97847620C99d213eB14`. The pool's TWAP is the only price source. If PancakeSwap changes protocol fee parameters, the LP share of fees changes.
+- **WBNB** at `0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c` is treated as a standard WETH9-style token.
+- **SwapRouter choice matters:** `0x13f4EA83D0bd40E75C8222255bc855a974568Dd4` is the SmartRouter and does **not** match the 8-field `exactOutputSingle` struct used by `BurnEngine`. Only the SwapRouter at `0x1b81...` has the `deadline`-bearing selector `0xdb3e2198`. Deploying with the wrong address would make `settleEpoch()` revert at the swap.
+- **Oracle cardinality:** a fresh pool starts with cardinality 1. Growing to 16,000 is done after deployment in chunks. Until the oracle has enough history, `settleEpoch()` fails closed (`observe` reverts `OLD`) and the epoch can be retried inside the 30-minute window.
+
+## Known limitations and trade-offs
+
+- **Single-venue 60-minute TWAP.** A trader or flash-loan user who can hold the pool price for the 60 minutes before an epoch boundary can influence `meanTick`. The engine limits damage with the 487-tick circuit breaker, the 25% / 2 WBNB spend cap, the 1.5% slippage headroom, the hard 5,000,000 TSEA output cap, and the 0.05 WBNB minimum. The TWAP window and breaker are mitigations, not a guarantee against a well-funded manipulator.
+- **Missed windows are permanent.** Settlement is only valid for 30 minutes after a boundary. A missed window is finalized as expired with no buyback; the reservoir carries forward.
+- **Below-minSpend is a retry, not a rollover.** If `spend < 0.05 WBNB`, `settleEpoch()` returns without changing anything. It can be called again until the window closes. Gas is spent on the no-op call only if a keeper sends it.
+- **BP1 makes the founder share drift.** Commitment vesting and Redeem exercises reduce `P` while total supply stays the same, so the founder share of supply can rise slightly between buybacks; engine and holder burns raise it as a percentage because supply shrinks. See `TOKENOMICS.md`.
+- **Redeem is founder-only and priced at launch.** If TSEA trades far above the strike, the founder has a valuable option; the monthly quota snapshot, launch-anchored vesting, and BP1 are the designed limits. This is a centralization and fairness consideration for reviewers and users.
+- **Three Safes are off-chain trust.** FeeRouter cannot stop the Safes from receiving their 10% share, and the signers control those funds. The contracts do not protect against a compromised Safe signer set.
+- **Sync cost grows with idle time.** `FounderPool.sync()` loops over each elapsed month, up to 120 iterations. After a long idle period the first sync/claim is more expensive in gas; it remains permissionless and bounded.
+- **Donations are not accounted for.** Sending TSEA or WBNB directly to a pool/engine either becomes spendable reservoir (BurnEngine) or surplus above `T + K` (FounderPool). It does not rewrite ledgers.
+- **No ZK, no post-quantum cryptography, no privacy pool.** Encrypted receipts or ZK/PQC items in the roadmap are research, not deployed features. Do not claim them.
+- **No CEX, listing, or price guarantees.** TSEA is a meme coin with no intrinsic value or expectation of financial return.
+
+## Validation status (as of 31 December 2026)
+
+| Check | Status |
+|---|---|
+| Foundry unit tests | 47 passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11 |
+| BSC fork tests | 5 passing: Bootstrap end-to-end, chunked oracle growth + `observe`, integration fee flow + settle + BP1, below-minSpend retry, circuit-breaker skip |
+| Rust offline math (`tideseal/tools`) | 9 core tests, 2 keeper tests, clippy `-D warnings`, fmt clean |
+| Static analysis (Slither, Aderyn) | Not run yet (Audit Prep issue `contracts#4`) |
+| Invariant / fuzz campaign | Partial unit coverage; dedicated invariants still to add (Audit Prep issue `contracts#4`) |
+| Independent human review | Not started (Gate 0) |
+
+Fork tests run with `RUN_FORK_TESTS=1 BSC_RPC_URL=<archive-capable BSC RPC> forge test --match-path "test/fork/*"`. They fork BNB Chain mainnet and use real PancakeSwap v3 contracts, not mocks.
+
+## Build and license notes
+
+- Compiler settings: Solidity 0.8.30, optimizer 200 runs, `via_ir = true`, EVM version `cancun` (`foundry.toml`).
+- License: MIT for project files. `src/libraries/TickMath.sol` is ported from Uniswap v3-core and remains **GPL-2.0-or-later**; see its SPDX header and the README.
+- No private keys, seeds, or `.env` files belong in this repository or in Codespaces.
