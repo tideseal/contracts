@@ -6,11 +6,31 @@ import {SafeERC20} from "@openzeppelin/contracts/token/ERC20/utils/SafeERC20.sol
 import {TSEA} from "./TSEA.sol";
 import {FeeVault} from "./FeeVault.sol";
 import {FeeRouter} from "./FeeRouter.sol";
-import {BurnEngine} from "./BurnEngine.sol";
 import {FounderPool} from "./FounderPool.sol";
 import {FounderLock} from "./FounderLock.sol";
 import {IBurnable} from "./interfaces/ITideseal.sol";
 import {INonfungiblePositionManager, IPancakeV3Pool} from "./interfaces/IPancakeV3.sol";
+
+interface IBurnEngineDeployer {
+    function deployBurnEngine(
+        address tsea,
+        address wbnb,
+        address pool,
+        address swapRouter,
+        address founderPool,
+        uint256 startTime,
+        uint256 epochDuration,
+        uint256 twapWindow,
+        uint256 maxSettleDelay,
+        uint256 minSpend,
+        uint256 spendBps,
+        uint256 maxSpendPerEpoch,
+        uint256 maxBuyPerEpoch,
+        uint256 maxSlippageBps,
+        int256 maxTwapRiseTicks,
+        uint256 deadlineWindow
+    ) external returns (address engine);
+}
 
 /// @title Bootstrap
 /// @notice One-shot, ownerless-after-use deployer for the TIDESEAL core system.
@@ -31,6 +51,7 @@ contract Bootstrap {
         address wbnb;
         address npm;
         address swapRouter;
+        address burnEngineDeployer;
         address opsVault;
         address bountyVault;
         address communityVault;
@@ -105,8 +126,8 @@ contract Bootstrap {
         if (done) revert AlreadyDone();
         if (
             cfg.wbnb == address(0) || cfg.npm == address(0) || cfg.swapRouter == address(0)
-                || cfg.opsVault == address(0) || cfg.bountyVault == address(0) || cfg.communityVault == address(0)
-                || cfg.founder == address(0)
+                || cfg.burnEngineDeployer == address(0) || cfg.opsVault == address(0) || cfg.bountyVault == address(0)
+                || cfg.communityVault == address(0) || cfg.founder == address(0)
         ) revert BadConfig();
         if (cfg.tickLower >= cfg.tickUpper || cfg.tickLower % 50 != 0 || cfg.tickUpper % 50 != 0) {
             revert BadConfig();
@@ -124,8 +145,9 @@ contract Bootstrap {
         address predictedFeeRouter = _createAddress(address(this), 2);
         address predictedFounderPool = _createAddress(address(this), 3);
         address predictedFounderLock = _createAddress(address(this), 4);
-        address predictedBurnEngine = _createAddress(address(this), 5);
-        address predictedFeeVault = _createAddress(address(this), 6);
+        // BurnEngineDeployer's first CREATE (nonce 1) is the BurnEngine address.
+        address predictedBurnEngine = _createAddress(cfg.burnEngineDeployer, 1);
+        address predictedFeeVault = _createAddress(address(this), 5);
 
         // nonce 2: FeeRouter
         FeeRouter fr =
@@ -166,27 +188,28 @@ contract Bootstrap {
         (, int24 curTick,,,,,) = IPancakeV3Pool(poolAddr).slot0();
         if (curTick != cfg.expectedTick) revert PoolTickMismatch();
 
-        // nonce 5: BurnEngine (pool now known)
-        BurnEngine be = new BurnEngine(
-            address(t),
-            cfg.wbnb,
-            poolAddr,
-            cfg.swapRouter,
-            predictedFounderPool,
-            launchTime,
-            cfg.epochDuration,
-            cfg.twapWindow,
-            cfg.maxSettleDelay,
-            cfg.minSpend,
-            cfg.spendBps,
-            cfg.maxSpendPerEpoch,
-            cfg.maxBuyPerEpoch,
-            cfg.maxSlippageBps,
-            cfg.maxTwapRiseTicks,
-            cfg.deadlineWindow
-        );
-        if (address(be) != predictedBurnEngine) revert AddressMismatch();
-        burnEngine = address(be);
+        // BurnEngine via the one-shot helper (pool now known); must land at the predicted address
+        address be = IBurnEngineDeployer(cfg.burnEngineDeployer)
+            .deployBurnEngine(
+                address(t),
+                cfg.wbnb,
+                poolAddr,
+                cfg.swapRouter,
+                predictedFounderPool,
+                launchTime,
+                cfg.epochDuration,
+                cfg.twapWindow,
+                cfg.maxSettleDelay,
+                cfg.minSpend,
+                cfg.spendBps,
+                cfg.maxSpendPerEpoch,
+                cfg.maxBuyPerEpoch,
+                cfg.maxSlippageBps,
+                cfg.maxTwapRiseTicks,
+                cfg.deadlineWindow
+            );
+        if (be != predictedBurnEngine) revert AddressMismatch();
+        burnEngine = be;
 
         // single-sided LP position: 950,000,000 TSEA, 0 WBNB, recipient = predicted FeeVault address
         IERC20(address(t)).forceApprove(cfg.npm, LP_AMOUNT);
@@ -213,7 +236,7 @@ contract Bootstrap {
         if (INonfungiblePositionManager(cfg.npm).ownerOf(tid) != predictedFeeVault) revert AddressMismatch();
         IERC20(address(t)).forceApprove(cfg.npm, 0);
 
-        // nonce 6: FeeVault with immutable tokenId
+        // nonce 5: FeeVault with immutable tokenId
         FeeVault fv = new FeeVault(cfg.npm, predictedFeeRouter, address(t), cfg.wbnb, tid);
         if (address(fv) != predictedFeeVault) revert AddressMismatch();
         feeVault = address(fv);
@@ -225,14 +248,7 @@ contract Bootstrap {
         if (dust > 0) IBurnable(address(t)).burn(dust);
 
         emit TidesealDeployed(
-            address(t),
-            poolAddr,
-            address(fv),
-            predictedFeeRouter,
-            address(be),
-            predictedFounderPool,
-            predictedFounderLock,
-            tid
+            address(t), poolAddr, address(fv), predictedFeeRouter, be, predictedFounderPool, predictedFounderLock, tid
         );
     }
 }
