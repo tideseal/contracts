@@ -201,6 +201,8 @@ contract FounderPoolHandler is Test {
         uint256 amount = uint256(amountSeed) % (remainingCap + 1);
         if (amount == 0) return;
         uint256 cost = (amount * pool.strikePerTokenWei()) / 1e18;
+        // Fund the pranked founder for this call.
+        vm.deal(founder, cost);
         vm.prank(founder);
         pool.exerciseRedeem{value: cost}(amount);
     }
