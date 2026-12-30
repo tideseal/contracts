@@ -126,6 +126,6 @@ contract BootstrapForkTest is Test {
 
         // permissionless collect with zero fees must not revert and must call FeeRouter.route()
         fv.collect();
-        assertEq(t.totalSupply(), 1_000_000_000e18);
+        assertEq(t.totalSupply(), supplyAfterDeploy);
     }
 }
