@@ -164,9 +164,12 @@ contract BurnEngine {
             return; // retry allowed later in the same grace window
         }
 
-        // Quote TSEA out at TWAP, deducting the 0.25% pool fee from the WBNB input.
+        // Quote TSEA out at TWAP, deducting the 0.25% pool fee from the WBNB input. Hold back
+        // maxSlippageBps of the input as headroom for price impact, so the WBNB the router pulls
+        // stays within amountInMax (and within spend) on a real pool.
         uint256 spendAfterFee = (spend * (BPS - POOL_FEE_BPS)) / BPS;
-        uint256 quoteOut = _quoteAtTick(meanTick, spendAfterFee, address(WBNB), address(TSEA));
+        uint256 effectiveIn = (spendAfterFee * (BPS - maxSlippageBps)) / BPS;
+        uint256 quoteOut = _quoteAtTick(meanTick, effectiveIn, address(WBNB), address(TSEA));
         uint256 desiredOut = quoteOut > maxBuyPerEpoch ? maxBuyPerEpoch : quoteOut;
         if (desiredOut == 0) {
             _lock = 1;

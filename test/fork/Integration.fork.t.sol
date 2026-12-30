@@ -129,8 +129,9 @@ contract IntegrationForkTest is Test {
         uint256 prePoolBalance = d.tsea.balanceOf(address(d.founderPool));
         assertEq(prePoolBalance, 50_000_000e18, "FounderPool starts with 5%");
 
-        // 90 WBNB -> TSEA generates ~0.225 WBNB of LP fees (WBNB side).
-        uint256 tseaOut = _swapWbnbForTsea(address(d.tsea), 90 ether);
+        // 140 WBNB -> TSEA generates ~0.238 WBNB of LP fees: 0.25% pool fee * 68% LP share.
+        // (Pancake v3 keeps the other 32% as protocol fee, matching the spec's 0.17% effective fee.)
+        uint256 tseaOut = _swapWbnbForTsea(address(d.tsea), 140 ether);
         assertGt(tseaOut, 0, "swap produced TSEA");
 
         address ops = d.feeRouter.opsVault();
