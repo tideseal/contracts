@@ -1,0 +1,17 @@
+# Foundry
+cache/
+out/
+broadcast/
+
+# Dependencies / node
+node_modules/
+
+# Secrets
+.env
+.env.*
+!.env.example
+
+# Coverage / misc
+lcov.info
+coverage/
+DS_Store
