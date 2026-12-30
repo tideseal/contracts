@@ -74,7 +74,6 @@ contract Bootstrap {
     }
 
     uint24 public constant POOL_FEE = 2500;
-    uint16 public constant CARDINALITY_NEXT = 16_000;
     uint256 public constant LP_AMOUNT = 950_000_000e18;
     uint256 public constant FOUNDER_POOL_AMOUNT = 50_000_000e18;
 
@@ -184,7 +183,10 @@ contract Bootstrap {
         if (poolAddr == address(0)) revert AddressMismatch();
         pool = poolAddr;
 
-        IPancakeV3Pool(poolAddr).increaseObservationCardinalityNext(CARDINALITY_NEXT);
+        // NOTE: PancakeSwap v3's increaseObservationCardinalityNext allocates slots upfront and can
+        // exceed the BSC per-transaction gas cap for large values, so the observation cardinality is
+        // grown separately in multiple permissionless transactions (see script/SetupOracle) and
+        // BurnEngine stays fail-closed (`observe` reverts OLD) until the oracle is ready.
         (, int24 curTick,,,,,) = IPancakeV3Pool(poolAddr).slot0();
         if (curTick != cfg.expectedTick) revert PoolTickMismatch();
 

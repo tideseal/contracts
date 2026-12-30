@@ -107,7 +107,12 @@ contract BootstrapForkTest is Test {
         unlocked;
         assertEq(curTick, expectedTick);
         assertEq(uint256(sqrtP), uint256(sqrtPriceX96));
-        assertEq(cardNext, 16_000);
+        // Cardinality is grown separately in multiple transactions; here it must simply be initialized.
+        assertGe(cardNext, 1);
+        // A small cardinality bump is permissionless and works on the real pool.
+        IPancakeV3Pool(pool).increaseObservationCardinalityNext(2);
+        (,,,, uint16 cardNextAfter,,) = IPancakeV3Pool(pool).slot0();
+        assertEq(cardNextAfter, 2);
         assertGt(IPancakeV3Pool(pool).liquidity(), 0);
 
         // FounderPool initial state
