@@ -102,17 +102,20 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 - `Bootstrap` delegates `BurnEngine` deployment to `BurnEngineDeployer` because inlining it pushed runtime above 24,576 bytes. `BurnEngine`'s address is predicted from the helper's nonce 1.
 - `increaseObservationCardinalityNext` was removed from `Bootstrap`: PancakeSwap v3 writes every slot upfront, so 16,000 slots cannot fit in one transaction. Oracle growth is a separate chunked runbook in `DEPLOYMENT.md`.
 - `ISwapRouter` targets the SwapRouter at `0x1b81...`, not the SmartRouter at `0x13f4...`.
+- Parameter generator fixes before freeze: token1 ticks are ceil-aligned (`75150..137300` for the $500k/$250M example) so effective FDV rounds down in both token orientations; `strikePerTokenWei` is derived from the effective launch tick (`1,090,021,054,599` wei at BNB $458), not the raw target price. The Rust `tide_engine_quote` mirrors the v1.3 `effectiveIn` slippage headroom.
+- `BurnEngine` constructor now rejects `startTime == 0`, `maxSlippageBps == 0`, and a code-less `pool` (in addition to the earlier checks).
 
 ## Test matrix and evidence
 
 | Layer | Command | Current result |
 |---|---|---|
-| Unit tests | `forge test` | 47 passing (fork tests skipped without env) |
+| Unit + invariant tests | `forge test` | 49 passing (47 unit test functions + 2 invariant suites / 4 invariants; fork tests skipped without env) |
 | Format | `forge fmt --check` | Clean |
 | BSC fork tests | `RUN_FORK_TESTS=1 BSC_RPC_URL=<BSC RPC> forge test --match-path "test/fork/*" -vv` | 5 passing (Bootstrap, oracle growth, 3 integration) |
 | Keeper dry-run | `tideseal-keeper --pool <pool> grow-oracle --target-cardinality 16000 --dry-run` | 500-slot chunk: 11,240,932 gas estimate; 32 chunks: 359,709,824 |
-| Static analysis | Slither, Aderyn | Pending (issue `contracts#4`) |
-| Invariants/fuzz | Foundry invariant suite | Pending (issue `contracts#4`) |
+| Static analysis | Slither 0.11.6 | Complete: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream (binaries withdrawn 13 Nov 2026) and was not run |
+| Invariants/fuzz | `test/invariant/CoreInvariants.t.sol` | FeeRouter conservation + FounderPool/FounderLock invariants: 64 runs × 4,096 calls, 0 reverts. Partial: no BurnEngine/Bootstrap handler yet |
+| Spec-to-code review | Internal read-only review | PASS WITH NOTES; Medium/Low gaps fixed or tracked before freeze |
 | Independent review | External or grant-funded human review | Pending (Gate 0) |
 
 Fork evidence from the latest runs:

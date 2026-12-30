@@ -29,7 +29,7 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 - Supply: 1,000,000,000 TSEA · 95% single-sided LP · 3% Redeem · 2% Commitment. No presale, no public sale.
 - Pool: PancakeSwap v3 TSEA/WBNB, fee tier 0.25% (2500), tick spacing 50.
 - SwapRouter: `0x1b81D678ffb9C0263b24A97847620C99d213eB14` (8-field structs with `deadline`). **Not** the SmartRouter `0x13f4EA83D0bd40E75C8222255bc855a974568Dd4`, whose selectors differ.
-- Initial FDV target: $500,000 at BNB $458 (tick-rounded ≤ 0.5%) · LP range up to $250,000,000.
+- Initial FDV target: $500,000 at BNB $458, tick-rounded down (≤ 0.5%) for both token orientations; example effective FDV $499,229.64 and strike `1,090,021,054,599` wei per TSEA. LP range up to FDV $250,000,000 (effective example $249,635,084.13).
 - Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault. Pancake v3's 68% LP share gives about 0.17% effective LP fee on the 0.25% tier.
 - No admin, no upgrade, no proxy. Three separate 2-of-3 Safe multisigs receive the 10% non-burn WBNB share and are published before deployment.
 
@@ -59,9 +59,11 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
 
 Current results (31 December 2026):
 
-- 47 unit tests passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11.
+- 47 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11.
+- 2 stateful invariant suites (4 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting, supply/vesting monotonicity (64 runs × 4,096 calls, 0 reverts). Coverage is partial (no BurnEngine/Bootstrap handler yet).
 - 5 BSC fork tests passing: Bootstrap end-to-end; chunked oracle growth + `observe`; fee flow → settle → BP1 integration; below-minSpend retry; circuit-breaker skip.
-- Off-chain math and keeper in [`tideseal/tools`](https://github.com/tideseal/tools) (Rust): 9 core tests + 2 keeper tests.
+- Off-chain math and keeper in [`tideseal/tools`](https://github.com/tideseal/tools) (Rust): 10 core tests + 2 keeper tests.
+- Slither 0.11.6 static analysis completed with no Critical/High findings; raw log and triage live in the private HQ audit folder. Aderyn was not run because upstream retired it. Independent human audit is still pending (Gate 0).
 
 > Mainnet keys never go into Codespaces. Deployment happens only after independent audit (Gate 0), from a hardware wallet, with the audited commit recorded in `docs/DEPLOYMENT.md`.
 

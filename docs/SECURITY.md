@@ -25,7 +25,7 @@ The core contracts have no owner, no upgrade path, and no proxy. Every privilege
 | `FounderPool` | `onProtocolBurn(B, S)` | `burnEngine` only | Verifies supply and burns the pro-rata founder share. |
 | `FounderLock` | `notifyRedeem` / `notifyCommitment` | `FounderPool` only | Updates vesting ledgers after tokens arrive. |
 | `FounderLock` | `claimRedeem()` / `claimCommitment()` | `founder` only | Transfers vested tokens to the founder. |
-| `Bootstrap` | `deploy(cfg)` | Anyone, once | Deploys the full system and initializes the pool/LP. No power after it completes. |
+| `Bootstrap` | `deploy(cfg)` | Immutable `deployer` (the constructor caller), once | Deploys the full system and initializes the pool/LP. Others revert `NotDeployer()`; a second call reverts `AlreadyDone()`. No power after it completes. |
 | `BurnEngineDeployer` | `deployBurnEngine(...)` | `controller` (the Bootstrap), once | Deploys `BurnEngine` at a predictable CREATE address. |
 
 The only off-chain privileged roles are the three 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault) that receive fixed shares of WBNB fees. They have no control over `TSEA`, `FeeVault`, `FeeRouter`, `BurnEngine`, `FounderPool`, or `FounderLock`. Signer addresses must be published before deployment; one signer per Safe is the founder and two must be independent.
@@ -58,7 +58,7 @@ These are the properties the tests and the audit should keep checking.
 - **Single-venue 60-minute TWAP.** A trader or flash-loan user who can hold the pool price for the 60 minutes before an epoch boundary can influence `meanTick`. The engine limits damage with the 487-tick circuit breaker, the 25% / 2 WBNB spend cap, the 1.5% slippage headroom, the hard 5,000,000 TSEA output cap, and the 0.05 WBNB minimum. The TWAP window and breaker are mitigations, not a guarantee against a well-funded manipulator.
 - **Missed windows are permanent.** Settlement is only valid for 30 minutes after a boundary. A missed window is finalized as expired with no buyback; the reservoir carries forward.
 - **Below-minSpend is a retry, not a rollover.** If `spend < 0.05 WBNB`, `settleEpoch()` returns without changing anything. It can be called again until the window closes. Gas is spent on the no-op call only if a keeper sends it.
-- **BP1 makes the founder share drift.** Commitment vesting and Redeem exercises reduce `P` while total supply stays the same, so the founder share of supply can rise slightly between buybacks; engine and holder burns raise it as a percentage because supply shrinks. See `TOKENOMICS.md`.
+- **BP1 keeps, but does not fix, the founder share.** At each engine buyback BP1 preserves the pool ratio `P / S`; it does not push the share down between events. Commitment vesting and Redeem exercises move tokens out of `FounderPool` into `FounderLock` (`P` falls while `S` is unchanged), so the founder share of supply falls. TSEA fee burns, voluntary holder burns, and the engine burn step shrink `S` without touching `FounderLock`, so the founder share rises as supply shrinks. See `TOKENOMICS.md`.
 - **Redeem is founder-only and priced at launch.** If TSEA trades far above the strike, the founder has a valuable option; the monthly quota snapshot, launch-anchored vesting, and BP1 are the designed limits. This is a centralization and fairness consideration for reviewers and users.
 - **Three Safes are off-chain trust.** FeeRouter cannot stop the Safes from receiving their 10% share, and the signers control those funds. The contracts do not protect against a compromised Safe signer set.
 - **Sync cost grows with idle time.** `FounderPool.sync()` loops over each elapsed month, up to 120 iterations. After a long idle period the first sync/claim is more expensive in gas; it remains permissionless and bounded.
@@ -70,14 +70,15 @@ These are the properties the tests and the audit should keep checking.
 
 | Check | Status |
 |---|---|
-| Foundry unit tests | 47 passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11 |
+| Foundry unit tests | 47 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11 (includes the FeeRouter fuzz test, 512 runs) |
+| Invariant suites | 2 suites / 4 invariant functions passing at 64 runs × 4,096 calls with 0 reverts: `FeeRouterInvariantTest` (conservation, split floors, TSEA supply) and `FounderPoolInvariantTest` (pool solvency, FounderLock accounting, supply/vesting monotonicity). Coverage is partial: no BurnEngine/Bootstrap handler yet |
 | BSC fork tests | 5 passing: Bootstrap end-to-end, chunked oracle growth + `observe`, integration fee flow + settle + BP1, below-minSpend retry, circuit-breaker skip |
-| Rust offline math (`tideseal/tools`) | 9 core tests, 2 keeper tests, clippy `-D warnings`, fmt clean |
-| Static analysis (Slither, Aderyn) | Not run yet (Audit Prep issue `contracts#4`) |
-| Invariant / fuzz campaign | Partial unit coverage; dedicated invariants still to add (Audit Prep issue `contracts#4`) |
+| Rust offline math and keeper (`tideseal/tools`) | 10 core tests and 2 keeper tests passing; clippy `-D warnings`, fmt clean; `tide_engine_quote` mirrors v1.3 `effectiveIn` headroom |
+| Static analysis | Slither 0.11.6 run on 31 Dec 2026: 65 results / 14 detector classes, **no Critical or High**; triage in HQ `audit/2026-12-31/AUDIT-PREP-2026-12-31.md` and raw log. Aderyn was not run because upstream retired it (release `aderyn-v0.6.8`, binaries withdrawn 13 Nov 2026) |
+| Spec-to-code review | Internal read-only review PASS WITH NOTES (31 Dec 2026); Medium/Low findings fixed or tracked before audit freeze |
 | Independent human review | Not started (Gate 0) |
 
-Fork tests run with `RUN_FORK_TESTS=1 BSC_RPC_URL=<archive-capable BSC RPC> forge test --match-path "test/fork/*"`. They fork BNB Chain mainnet and use real PancakeSwap v3 contracts, not mocks.
+All 54 local tests (47 unit + 2 invariant suites + 5 fork tests, the fork tests skipped without env) are green with `forge test`. Fork tests run with `RUN_FORK_TESTS=1 BSC_RPC_URL=<archive-capable BSC RPC> forge test --match-path "test/fork/*"`; they fork BNB Chain mainnet and use real PancakeSwap v3 contracts, not mocks.
 
 ## Build and license notes
 

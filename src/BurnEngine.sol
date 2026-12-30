@@ -88,10 +88,11 @@ contract BurnEngine {
                 || founderPool_ == address(0)
         ) revert ZeroAddress();
         if (
-            epochDuration_ == 0 || twapWindow_ == 0 || maxSettleDelay_ == 0 || maxSettleDelay_ >= epochDuration_
-                || minSpend_ == 0 || maxSpendPerEpoch_ < minSpend_ || spendBps_ == 0 || spendBps_ > BPS
-                || maxBuyPerEpoch_ == 0 || maxSlippageBps_ > BPS || maxTwapRiseTicks_ <= 0 || deadlineWindow_ == 0
-                || swapRouter_.code.length == 0 || founderPool_.code.length == 0
+            startTime_ == 0 || epochDuration_ == 0 || twapWindow_ == 0 || maxSettleDelay_ == 0
+                || maxSettleDelay_ >= epochDuration_ || minSpend_ == 0 || maxSpendPerEpoch_ < minSpend_
+                || spendBps_ == 0 || spendBps_ > BPS || maxBuyPerEpoch_ == 0 || maxSlippageBps_ == 0
+                || maxSlippageBps_ > BPS || maxTwapRiseTicks_ <= 0 || deadlineWindow_ == 0
+                || swapRouter_.code.length == 0 || founderPool_.code.length == 0 || pool_.code.length == 0
         ) revert BadParams();
 
         TSEA = IERC20(tsea_);

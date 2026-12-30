@@ -56,14 +56,16 @@ Example values (TSEA = token0, BNB $458):
 
 | Field | Value |
 |---|---|
-| Initial FDV target | $500,000 (tick-rounded ≤ 0.5%) |
+| Initial FDV target | $500,000 (both orientations tick-rounded **down**, ≤ 0.5% below target) |
+| Effective launch FDV | $499,229.64 |
+| Effective range upper FDV | $249,635,084.13 (target $250,000,000) |
 | Price target | $0.0005 per TSEA |
 | `tickLower` / `tickUpper` | `-137300` / `-75150` |
 | `expectedTick` | `-137300` |
 | `sqrtPriceX96` | `82717428958085900124796475` |
-| `strikePerTokenWei` | `1,091,703,056,768` wei per whole TSEA |
+| `strikePerTokenWei` | `1,090,021,054,599` wei per whole TSEA (from effective launch tick) |
 
-For TSEA = token1 the same inputs produce `tickLower = 75100`, `tickUpper = 137250`, `expectedTick = 137250`. Whether TSEA is token0 or token1 depends on the Bootstrap CREATE address versus WBNB; simulate the deployment to learn the predicted address first, then generate the config for that ordering.
+For TSEA = token1 the same inputs produce `tickLower = 75150`, `tickUpper = 137300`, `expectedTick = 137300`, `sqrtPriceX96 = 75886083676118338423872741223471`; strike and effective FDVs are identical. Token1 ticks are ceil-aligned so FDV still rounds down. Whether TSEA is token0 or token1 depends on the Bootstrap CREATE address versus WBNB; simulate the deployment to learn the predicted address first, then generate the config for that ordering. Never derive the strike from the raw target price if the tool reports an effective FDV below target.
 
 BurnEngine parameters:
 
@@ -100,8 +102,8 @@ BurnEngine parameters:
    - `FeeRouter`, `FounderPool`, `FounderLock` are deployed at the predicted addresses.
    - The TSEA/WBNB pool is created and initialized at `sqrtPriceX96`; the current tick must equal `expectedTick`.
    - `BurnEngine` is deployed through `BurnEngineDeployer` and must land at the predicted address.
-   - `NPM.mint` mints 950,000,000 TSEA single-sided to the predicted `FeeVault` address with the configured range. Caller receives the LP NFT.
-   - `FeeVault` is deployed with the immutable `tokenId`; its constructor verifies owner, pair, and fee tier.
+   - `NPM.mint` mints the 950,000,000 TSEA single-sided LP NFT directly to the predicted `FeeVault` address with the configured range. Bootstrap records the returned `tokenId`; the caller does **not** receive the NFT.
+   - `FeeVault` is deployed with the immutable `tokenId`; its constructor verifies `ownerOf(tokenId) == FeeVault`, pair, and fee tier.
    - 50,000,000 TSEA is sent to `FounderPool`.
    - Any TSEA dust left in Bootstrap (from single-sided mint rounding) is burned.
    - `TidesealDeployed` is emitted. Bootstrap and `BurnEngineDeployer` are single-use afterward.
@@ -209,8 +211,9 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com forge test --match-p
 
 Latest results on 31 December 2026:
 
-- Unit: 47 passing (TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11).
-- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified.
+- Unit + invariants: 49 passing without fork env (47 unit test functions + 2 invariant suites / 4 invariants; TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 11, BurnEngine 11). Invariants cover FeeRouter conservation and FounderPool/FounderLock solvency/accounting only.
+- Slither 0.11.6: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run.
+- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified. Fork configs use the effective tick alignment (token1 ticks 75150..137300) and strike 1,090,021,054,599 wei.
 - `OracleGrowth.fork.t.sol`: 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.
 - `Integration.fork.t.sol`: 3 passing; real fee flow (140 WBNB swap → 0.238 WBNB LP fees → 90/5/3/2 split), month-1 / epoch-5 settlement with real SwapRouter and Pool, BP1 + FounderLock tranche verified; below-minSpend wait/retry; circuit-breaker skip after a >487-tick rise.
 

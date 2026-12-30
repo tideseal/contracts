@@ -49,8 +49,8 @@ contract IntegrationForkTest is Test {
 
         address tseaAddr = vm.computeCreateAddress(address(bootstrap), 1);
         bool tokenIsToken0 = tseaAddr < WBNB;
-        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75100);
-        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137250);
+        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75150);
+        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137300);
         int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
         uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
 
@@ -63,7 +63,7 @@ contract IntegrationForkTest is Test {
             bountyVault: bounty,
             communityVault: community,
             founder: founder,
-            strikePerTokenWei: 1_091_703_056_768,
+            strikePerTokenWei: 1_090_021_054_599,
             sqrtPriceX96: sqrtPriceX96,
             expectedTick: expectedTick,
             tickLower: tickLower,

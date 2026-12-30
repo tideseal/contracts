@@ -36,14 +36,17 @@ interface IBurnEngineDeployer {
 /// @notice One-shot, ownerless-after-use deployer for the TIDESEAL core system.
 /// @dev Deployer calls deploy(config) exactly once. It:
 ///      1. deploys TSEA (supply minted here), FeeRouter, FounderPool, FounderLock;
-///      2. creates + initializes the PancakeSwap v3 TSEA/WBNB pool at the given sqrtPrice, sets
-///         observation cardinality next = 16000, verifies the resulting tick;
-///      3. deploys BurnEngine (pool now known);
+///      2. creates + initializes the PancakeSwap v3 TSEA/WBNB pool at the given sqrtPrice and
+///         verifies the resulting tick (oracle cardinality is grown separately after deployment:
+///         PancakeSwap v3 writes every slot upfront, so 16,000 slots cannot fit in one tx);
+///      3. deploys BurnEngine through the one-shot BurnEngineDeployer (pool now known);
 ///      4. mints one single-sided LP position (950,000,000 TSEA) with recipient = the predicted
 ///         FeeVault address, then deploys FeeVault with the immutable tokenId;
 ///      5. transfers 50,000,000 TSEA to FounderPool and burns any dust left here.
-///      Child addresses come from CREATE addresses of this contract (nonce 1..6), never CREATE2.
-///      After deploy() completes the Bootstrap has no further power; there is no owner/upgrade.
+///      Child addresses come from CREATE addresses of this contract (nonces 1..5: TSEA, FeeRouter,
+///      FounderPool, FounderLock, FeeVault) and the first CREATE of BurnEngineDeployer (nonce 1),
+///      never CREATE2. After deploy() completes the Bootstrap has no further power; there is no
+///      owner/upgrade.
 contract Bootstrap {
     using SafeERC20 for IERC20;
 
@@ -183,10 +186,10 @@ contract Bootstrap {
         if (poolAddr == address(0)) revert AddressMismatch();
         pool = poolAddr;
 
-        // NOTE: PancakeSwap v3's increaseObservationCardinalityNext allocates slots upfront and can
-        // exceed the BSC per-transaction gas cap for large values, so the observation cardinality is
-        // grown separately in multiple permissionless transactions (see script/SetupOracle) and
-        // BurnEngine stays fail-closed (`observe` reverts OLD) until the oracle is ready.
+        // NOTE: PancakeSwap v3's increaseObservationCardinalityNext writes every slot upfront, so
+        // 16,000 slots cannot fit in one transaction. The observation cardinality is grown after
+        // deployment in chunks (32 x 500 slots) via the TIDESEAL keeper (see docs/DEPLOYMENT.md);
+        // BurnEngine stays fail-closed (`observe` reverts OLD) until the oracle has enough history.
         (, int24 curTick,,,,,) = IPancakeV3Pool(poolAddr).slot0();
         if (curTick != cfg.expectedTick) revert PoolTickMismatch();
 

@@ -40,12 +40,14 @@ contract BootstrapForkTest is Test {
         bool tokenIsToken0 = tseaAddr < WBNB;
 
         // BNB snapshot: $458. Initial FDV $500k -> $0.0005/TSEA; range up to FDV $250M -> $0.25/TSEA.
-        // Ticks are aligned to spacing 50 (computed off-chain with the same TickMath math).
-        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75100);
-        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137250);
+        // Both orientations round FDV down (<= target): token0 floors WBNB/TSEA, token1 ceils the
+        // inverted price -> ticks 75150..137300. Effective launch FDV $499,229.64 and strike
+        // 1,090,021,054,599 wei per TSEA (from effective tick -137300 / 137300).
+        int24 tickLower = tokenIsToken0 ? int24(-137300) : int24(75150);
+        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(137300);
         int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
         uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
-        uint256 strike = 1_091_703_056_768; // (500_000 * 1e18) / (1e9 * 458)
+        uint256 strike = 1_090_021_054_599;
 
         Bootstrap.DeployConfig memory cfg = Bootstrap.DeployConfig({
             wbnb: WBNB,

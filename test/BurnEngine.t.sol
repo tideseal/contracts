@@ -118,7 +118,8 @@ contract BurnEngineTest is Test {
         assertGt(spent, 0);
         assertLe(spent, (reservoirBefore * SPEND_BPS) / 10_000);
         assertEq(wbnb.balanceOf(address(engine)), reservoirBefore - spent);
-        assertApproxEqRel(bought, 249_000e18, 0.05e18);
+        // v1.3 headroom: effectiveIn = 0.25 * 0.9975 * 0.985 WBNB at tick 138155.
+        assertEq(bought, 245_462_175_214_463_311_682_501);
     }
 
     function test_SettleEpochRevertsTooEarly() public {
