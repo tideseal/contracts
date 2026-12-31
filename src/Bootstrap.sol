@@ -28,7 +28,9 @@ interface IBurnEngineDeployer {
         uint256 maxBuyPerEpoch,
         uint256 maxSlippageBps,
         int256 maxTwapRiseTicks,
-        uint256 deadlineWindow
+        uint256 deadlineWindow,
+        int24 tickLower,
+        int24 tickUpper
     ) external returns (address engine);
 }
 
@@ -108,6 +110,7 @@ contract Bootstrap {
     error BadConfig();
     error AddressMismatch();
     error PoolTickMismatch();
+    error PoolPriceMismatch();
     error LiquidityZero();
 
     constructor() {
@@ -131,7 +134,10 @@ contract Bootstrap {
                 || cfg.burnEngineDeployer == address(0) || cfg.opsVault == address(0) || cfg.bountyVault == address(0)
                 || cfg.communityVault == address(0) || cfg.founder == address(0)
         ) revert BadConfig();
-        if (cfg.tickLower >= cfg.tickUpper || cfg.tickLower % 50 != 0 || cfg.tickUpper % 50 != 0) {
+        if (
+            cfg.tickLower >= cfg.tickUpper || cfg.tickLower % 50 != 0 || cfg.tickUpper % 50 != 0
+                || cfg.tickLower < -887272 || cfg.tickUpper > 887272
+        ) {
             revert BadConfig();
         }
         if (cfg.sqrtPriceX96 == 0) revert BadConfig();
@@ -178,6 +184,7 @@ contract Bootstrap {
 
         // pool ordering + create/initialize at the configured tick boundary
         bool tokenIsToken0 = address(t) < cfg.wbnb;
+        if (cfg.expectedTick != (tokenIsToken0 ? cfg.tickLower : cfg.tickUpper)) revert BadConfig();
         address token0 = tokenIsToken0 ? address(t) : cfg.wbnb;
         address token1 = tokenIsToken0 ? cfg.wbnb : address(t);
 
@@ -190,8 +197,9 @@ contract Bootstrap {
         // 16,000 slots cannot fit in one transaction. The observation cardinality is grown after
         // deployment in chunks (32 x 500 slots) via the TIDESEAL keeper (see docs/DEPLOYMENT.md);
         // BurnEngine stays fail-closed (`observe` reverts OLD) until the oracle has enough history.
-        (, int24 curTick,,,,,) = IPancakeV3Pool(poolAddr).slot0();
+        (uint160 curSqrtPrice, int24 curTick,,,,,) = IPancakeV3Pool(poolAddr).slot0();
         if (curTick != cfg.expectedTick) revert PoolTickMismatch();
+        if (curSqrtPrice != cfg.sqrtPriceX96) revert PoolPriceMismatch();
 
         // BurnEngine via the one-shot helper (pool now known); must land at the predicted address
         address be = IBurnEngineDeployer(cfg.burnEngineDeployer)
@@ -211,12 +219,14 @@ contract Bootstrap {
                 cfg.maxBuyPerEpoch,
                 cfg.maxSlippageBps,
                 cfg.maxTwapRiseTicks,
-                cfg.deadlineWindow
+                cfg.deadlineWindow,
+                cfg.tickLower,
+                cfg.tickUpper
             );
         if (be != predictedBurnEngine) revert AddressMismatch();
         burnEngine = be;
 
-        // single-sided LP position: 950,000,000 TSEA, 0 WBNB, recipient = predicted FeeVault address
+        // single-sided LP position: 970,000,000 TSEA, 0 WBNB, recipient = predicted FeeVault address
         IERC20(address(t)).forceApprove(cfg.npm, LP_AMOUNT);
         uint256 amount0Desired = tokenIsToken0 ? LP_AMOUNT : 0;
         uint256 amount1Desired = tokenIsToken0 ? 0 : LP_AMOUNT;
@@ -247,7 +257,7 @@ contract Bootstrap {
         feeVault = address(fv);
         tokenId = tid;
 
-        // seed FounderPool (50,000,000 TSEA) and burn any dust left in Bootstrap
+        // seed FounderPool (30,000,000 TSEA) and burn any dust left in Bootstrap
         IERC20(address(t)).safeTransfer(predictedFounderPool, FOUNDER_POOL_AMOUNT);
         uint256 dust = IERC20(address(t)).balanceOf(address(this));
         if (dust > 0) IBurnable(address(t)).burn(dust);

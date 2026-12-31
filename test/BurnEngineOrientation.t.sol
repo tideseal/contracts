@@ -65,6 +65,8 @@ contract BurnEngineOrientationTest is Test {
         MockPool pool = new MockPool();
         MockSwapRouter router = new MockSwapRouter(address(wbnb), address(token));
         MockFounderPool founderPool = new MockFounderPool();
+        int24 tickLower = wantToken0 ? int24(-160350) : int24(75150);
+        int24 tickUpper = wantToken0 ? int24(-75150) : int24(160350);
         BurnEngine engine = new BurnEngine(
             address(token),
             address(wbnb),
@@ -81,7 +83,9 @@ contract BurnEngineOrientationTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            tickLower,
+            tickUpper
         );
 
         int24 baseTick = wantToken0 ? -PRICE_TICK : PRICE_TICK;
@@ -133,6 +137,27 @@ contract BurnEngineOrientationTest is Test {
         assertEq(f1.router.lastAmountOut(), expectedOut, "token1 amountOut");
         assertEq(f1.router.lastAmountInMaximum(), expectedMaxIn, "token1 amountInMax");
         assertEq(f1.engine.lastFinalizedEpoch(), 1);
+    }
+
+    /// @notice Zero-input boundary walk pushes the raw TWAP to MIN/MAX; settlement must clamp to the
+    ///         LP range, buy at the boundary price, and restore a healthy normalized baseline.
+    function test_BothOrientations_ExtremeTwapClampedToRangeAndSettles() public {
+        for (uint256 i; i < 2; i++) {
+            bool wantToken0 = i == 0;
+            Fixture memory f = _build(wantToken0);
+            int24 boundary = wantToken0 ? int24(-160350) : int24(160350);
+            int24 extreme = wantToken0 ? int24(-887272) : int24(887272);
+
+            f.pool.setMeanTick(extreme, uint32(TWAP_WINDOW));
+            f.router.setPriceWad(_priceWadFor(wantToken0, boundary));
+
+            vm.warp(START + EPOCH + 600);
+            f.engine.settleEpoch();
+
+            assertGt(f.founderPool.lastBurned(), 0, "clamped settlement bought TSEA");
+            assertEq(f.engine.lastFinalizedEpoch(), 1, "epoch settled");
+            assertEq(f.engine.lastTseaTick(), int256(int24(-160350)), "baseline uses clamped launch boundary tick");
+        }
     }
 
     function _assertBreakerAndFall(bool tokenIsToken0) internal {

@@ -43,6 +43,8 @@ contract BurnEngine {
     uint256 public immutable maxSlippageBps;
     int256 public immutable maxTwapRiseTicks;
     uint256 public immutable deadlineWindow;
+    int24 public immutable tickLower;
+    int24 public immutable tickUpper;
     bool public immutable tokenIsToken0;
 
     uint256 public lastFinalizedEpoch;
@@ -81,7 +83,9 @@ contract BurnEngine {
         uint256 maxBuyPerEpoch_,
         uint256 maxSlippageBps_,
         int256 maxTwapRiseTicks_,
-        uint256 deadlineWindow_
+        uint256 deadlineWindow_,
+        int24 tickLower_,
+        int24 tickUpper_
     ) {
         if (
             tsea_ == address(0) || wbnb_ == address(0) || pool_ == address(0) || swapRouter_ == address(0)
@@ -91,7 +95,9 @@ contract BurnEngine {
             startTime_ == 0 || epochDuration_ == 0 || twapWindow_ == 0 || maxSettleDelay_ == 0
                 || maxSettleDelay_ >= epochDuration_ || minSpend_ == 0 || maxSpendPerEpoch_ < minSpend_
                 || spendBps_ == 0 || spendBps_ > BPS || maxBuyPerEpoch_ == 0 || maxSlippageBps_ == 0
-                || maxSlippageBps_ > BPS || maxTwapRiseTicks_ <= 0 || deadlineWindow_ == 0
+                || maxSlippageBps_ >= BPS || maxTwapRiseTicks_ <= 0 || deadlineWindow_ == 0
+                || twapWindow_ > type(uint32).max || maxSettleDelay_ > type(uint32).max - twapWindow_
+                || tickLower_ >= tickUpper_ || tickLower_ < -887272 || tickUpper_ > 887272
                 || swapRouter_.code.length == 0 || founderPool_.code.length == 0 || pool_.code.length == 0
         ) revert BadParams();
 
@@ -112,6 +118,8 @@ contract BurnEngine {
         maxSlippageBps = maxSlippageBps_;
         maxTwapRiseTicks = maxTwapRiseTicks_;
         deadlineWindow = deadlineWindow_;
+        tickLower = tickLower_;
+        tickUpper = tickUpper_;
         tokenIsToken0 = tsea_ < wbnb_;
     }
 
@@ -143,7 +151,10 @@ contract BurnEngine {
         secondsAgos[1] = uint32(delta);
         (int56[] memory tickCums,) = pool.observe(secondsAgos);
         int56 deltaCum = tickCums[1] - tickCums[0];
-        int24 meanTick = _meanTick(deltaCum, twapWindow);
+        // Clamp the boundary TWAP to the LP range before pricing. A zero-input pool swap can walk
+        // empty ticks at the single-sided boundary; clamping makes such an extreme read settle at
+        // the range edge and restores executable liquidity instead of bricking settlement.
+        int24 meanTick = _clampTick(_meanTick(deltaCum, twapWindow));
 
         // Normalize to "TSEA price in WBNB" tick: increases as TSEA becomes more expensive.
         int256 tseaTick = tokenIsToken0 ? int256(meanTick) : -int256(meanTick);
@@ -227,6 +238,13 @@ contract BurnEngine {
         return int24(t);
     }
 
+    /// @dev Clamp a TWAP tick to the single-sided LP range used for pricing and breaker baselines.
+    function _clampTick(int24 tick) internal view returns (int24) {
+        if (tick < tickLower) return tickLower;
+        if (tick > tickUpper) return tickUpper;
+        return tick;
+    }
+
     /// @dev Quote amount of quoteToken for baseAmount of baseToken at tick (mirrors Uniswap OracleLibrary).
     function _quoteAtTick(int24 tick, uint256 baseAmount, address baseToken, address quoteToken)
         internal
@@ -236,8 +254,16 @@ contract BurnEngine {
         uint160 sqrtRatioX96 = TickMath.getSqrtRatioAtTick(tick);
         uint256 s = uint256(sqrtRatioX96);
         if (baseToken < quoteToken) {
-            return Math.mulDiv(s * s, baseAmount, uint256(1) << 192);
+            if (s <= type(uint128).max) {
+                return Math.mulDiv(s * s, baseAmount, uint256(1) << 192);
+            }
+            uint256 ratioX128 = Math.mulDiv(s, s, uint256(1) << 64);
+            return Math.mulDiv(ratioX128, baseAmount, uint256(1) << 128);
         }
-        return Math.mulDiv(baseAmount, uint256(1) << 192, s * s);
+        if (s <= type(uint128).max) {
+            return Math.mulDiv(baseAmount, uint256(1) << 192, s * s);
+        }
+        uint256 ratioX128 = Math.mulDiv(s, s, uint256(1) << 64);
+        return Math.mulDiv(baseAmount, uint256(1) << 128, ratioX128);
     }
 }

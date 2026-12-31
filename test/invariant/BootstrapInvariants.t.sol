@@ -140,33 +140,45 @@ contract BootstrapHandler is Test {
         ghostDustBurned = 1_000_000_000e18 - ghostSupplyAfterDeploy;
     }
 
+    function _specTicks() internal view returns (int24 expectedTick, int24 tickLower, int24 tickUpper) {
+        bool tokenIsToken0 = vm.computeCreateAddress(address(bootstrap), 1) < address(wbnb);
+        if (tokenIsToken0) return (-160350, -160350, -75150);
+        return (160350, 75150, 160350);
+    }
+
+    function _expectedAtBoundary(int24 tickLower, int24 tickUpper) internal view returns (int24) {
+        bool tokenIsToken0 = vm.computeCreateAddress(address(bootstrap), 1) < address(wbnb);
+        return tokenIsToken0 ? tickLower : tickUpper;
+    }
+
     /// @dev Deploy once with one of four valid configs (different ticks/ranges and dust 0..12,345 wei).
     function deploy(uint8 variant) external {
         if (bootstrap.done()) return;
         uint8 v = variant % 4;
+        (int24 specExpected, int24 specLower, int24 specUpper) = _specTicks();
         int24 expectedTick;
         int24 tickLower;
         int24 tickUpper;
         uint256 dust;
         if (v == 0) {
-            expectedTick = -160350;
-            tickLower = -160350;
-            tickUpper = -75150;
+            expectedTick = specExpected;
+            tickLower = specLower;
+            tickUpper = specUpper;
             dust = 0;
         } else if (v == 1) {
-            expectedTick = 160350;
-            tickLower = 75150;
-            tickUpper = 160350;
+            expectedTick = specExpected;
+            tickLower = specLower;
+            tickUpper = specUpper;
             dust = 1;
         } else if (v == 2) {
-            expectedTick = 0;
             tickLower = -500;
             tickUpper = 500;
+            expectedTick = _expectedAtBoundary(tickLower, tickUpper);
             dust = 921;
         } else {
-            expectedTick = -1000;
             tickLower = -1500;
             tickUpper = -500;
+            expectedTick = _expectedAtBoundary(tickLower, tickUpper);
             dust = 12_345;
         }
         npm.setDust(dust);
@@ -228,10 +240,11 @@ contract BootstrapHandler is Test {
     function deployAtomicFailure(uint8 kind) external {
         if (bootstrap.done()) return;
         uint8 k = kind % 4;
+        (int24 expectedTick, int24 tickLower, int24 tickUpper) = _specTicks();
         if (k == 0) {
-            // sqrtPriceX96 maps to -160350, expectedTick says -160300 -> PoolTickMismatch after pool init.
-            Bootstrap.DeployConfig memory cfg = _cfg(-160350, -160350, -75150);
-            cfg.expectedTick = -160300;
+            // expectedTick stays at the range boundary, sqrtPriceX96 maps one spacing away -> PoolTickMismatch.
+            Bootstrap.DeployConfig memory cfg = _cfg(expectedTick, tickLower, tickUpper);
+            cfg.sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick == tickLower ? tickLower + 50 : tickUpper - 50);
             vm.prank(deployer);
             try bootstrap.deploy(cfg) {
                 ghostUnexpectedSuccess += 1;
@@ -242,7 +255,7 @@ contract BootstrapHandler is Test {
         } else if (k == 1) {
             // Helper tied to another controller -> OnlyController after TSEA/FeeRouter/FounderPool/FounderLock.
             BurnEngineDeployer rogue = new BurnEngineDeployer(address(0xB0B));
-            Bootstrap.DeployConfig memory cfg = _cfg(-160350, -160350, -75150);
+            Bootstrap.DeployConfig memory cfg = _cfg(expectedTick, tickLower, tickUpper);
             cfg.burnEngineDeployer = address(rogue);
             vm.prank(deployer);
             try bootstrap.deploy(cfg) {
@@ -254,7 +267,7 @@ contract BootstrapHandler is Test {
         } else if (k == 2) {
             npm.setRevertMint(true);
             vm.prank(deployer);
-            try bootstrap.deploy(_cfg(-160350, -160350, -75150)) {
+            try bootstrap.deploy(_cfg(expectedTick, tickLower, tickUpper)) {
                 ghostUnexpectedSuccess += 1;
             } catch (bytes memory err) {
                 if (_selector(err) == bytes4(keccak256("Error(string)"))) ghostAtomicFail += 1;
@@ -264,7 +277,7 @@ contract BootstrapHandler is Test {
         } else {
             npm.setZeroLiquidity(true);
             vm.prank(deployer);
-            try bootstrap.deploy(_cfg(-160350, -160350, -75150)) {
+            try bootstrap.deploy(_cfg(expectedTick, tickLower, tickUpper)) {
                 ghostUnexpectedSuccess += 1;
             } catch (bytes memory err) {
                 if (_selector(err) == Bootstrap.LiquidityZero.selector) ghostAtomicFail += 1;
@@ -304,7 +317,24 @@ contract BootstrapHandler is Test {
         if (!engineDeployer.used()) return;
         vm.prank(address(bootstrap));
         try engineDeployer.deployBurnEngine(
-            address(0), address(0), address(0), address(0), address(0), 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+            address(0),
+            address(0),
+            address(0),
+            address(0),
+            address(0),
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            0,
+            int24(0),
+            int24(0)
         ) {
             ghostUnexpectedSuccess += 1;
         } catch (bytes memory err) {

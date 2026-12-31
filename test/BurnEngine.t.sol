@@ -61,7 +61,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         token.transfer(address(router), 50_000_000e18);
@@ -292,7 +294,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
     }
 
@@ -316,7 +320,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         vm.expectRevert(BurnEngine.BadParams.selector);
@@ -336,7 +342,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             0,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         vm.expectRevert(BurnEngine.BadParams.selector);
@@ -356,7 +364,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         vm.expectRevert(BurnEngine.BadParams.selector);
@@ -376,7 +386,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         vm.expectRevert(BurnEngine.BadParams.selector);
@@ -396,7 +408,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         vm.expectRevert(BurnEngine.BadParams.selector);
@@ -416,7 +430,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             0,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
     }
 
@@ -548,7 +564,9 @@ contract BurnEngineTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
         uint256 initialSupply = token.totalSupply();
         token.transfer(address(sipRouter), 50_000_000e18);

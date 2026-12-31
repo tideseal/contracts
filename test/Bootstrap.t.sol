@@ -11,6 +11,7 @@ import {FeeRouter} from "../src/FeeRouter.sol";
 import {FounderPool} from "../src/FounderPool.sol";
 import {FounderLock} from "../src/FounderLock.sol";
 import {BurnEngine} from "../src/BurnEngine.sol";
+import {TickMath} from "../src/libraries/TickMath.sol";
 
 contract BootstrapTest is BootstrapFixture {
     function setUp() public {
@@ -185,7 +186,7 @@ contract BootstrapTest is BootstrapFixture {
     }
 
     function test_InvalidConfigsRevertBeforeSettingDone() public {
-        for (uint8 k; k < 12; k++) {
+        for (uint8 k; k < 15; k++) {
             Bootstrap.DeployConfig memory cfg = _specCfg();
             if (k == 0) cfg.wbnb = address(0);
             else if (k == 1) cfg.npm = address(0);
@@ -198,7 +199,10 @@ contract BootstrapTest is BootstrapFixture {
             else if (k == 8) cfg.tickLower = cfg.tickUpper; // lower >= upper
             else if (k == 9) cfg.tickLower = cfg.tickLower + 1; // not a multiple of 50
             else if (k == 10) cfg.tickUpper = cfg.tickUpper - 1; // not a multiple of 50
-            else cfg.sqrtPriceX96 = 0;
+            else if (k == 11) cfg.sqrtPriceX96 = 0;
+            else if (k == 12) cfg.expectedTick = cfg.expectedTick + 50; // expectedTick not at range boundary
+            else if (k == 13) cfg.tickLower = -887300; // below TickMath MIN_TICK
+            else cfg.tickUpper = 887300; // above TickMath MAX_TICK
 
             vm.expectRevert(Bootstrap.BadConfig.selector);
             bootstrap.deploy(cfg);
@@ -212,7 +216,8 @@ contract BootstrapTest is BootstrapFixture {
 
     function test_DeployRevertsOnWrongExpectedTickAtomically() public {
         Bootstrap.DeployConfig memory bad = _specCfg();
-        bad.expectedTick = bad.expectedTick + 50; // sqrtPriceX96 still maps to the real tick
+        // Keep expectedTick at the range boundary; make sqrtPriceX96 map one tick spacing away.
+        bad.sqrtPriceX96 = TickMath.getSqrtRatioAtTick(bad.expectedTick + 50);
 
         vm.expectRevert(Bootstrap.PoolTickMismatch.selector);
         bootstrap.deploy(bad);
@@ -228,6 +233,20 @@ contract BootstrapTest is BootstrapFixture {
         assertEq(vm.computeCreateAddress(address(bootstrap), 1).code.length, 0);
 
         // The same Bootstrap can still be used once with a consistent config.
+        bootstrap.deploy(_specCfg());
+        assertTrue(bootstrap.done());
+    }
+
+    function test_DeployRevertsOnSameTickWrongSqrtPriceAtomically() public {
+        npm.setMispricedPool(true);
+        vm.expectRevert(Bootstrap.PoolPriceMismatch.selector);
+        bootstrap.deploy(_specCfg());
+        assertFalse(bootstrap.done());
+        assertFalse(npm.initialized());
+        assertEq(bootstrap.tsea(), address(0));
+        assertFalse(engineDeployer.used());
+
+        npm.setMispricedPool(false);
         bootstrap.deploy(_specCfg());
         assertTrue(bootstrap.done());
     }

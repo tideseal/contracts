@@ -59,6 +59,7 @@ contract MockBootstrapNPM {
     uint256 public dustWei;
     bool public zeroLiquidity;
     bool public revertMint;
+    bool public mispricedPool;
 
     mapping(uint256 => Pos) internal _pos;
 
@@ -78,6 +79,10 @@ contract MockBootstrapNPM {
         revertMint = b;
     }
 
+    function setMispricedPool(bool b) external {
+        mispricedPool = b;
+    }
+
     function createAndInitializePoolIfNecessary(address token0_, address token1_, uint24 fee_, uint160 sqrtPriceX96_)
         external
         payable
@@ -92,10 +97,11 @@ contract MockBootstrapNPM {
         token0 = token0_;
         token1 = token1_;
         fee = fee_;
-        sqrtPriceX96 = sqrtPriceX96_;
-
         int24 tick = _tickAtSqrtRatio(sqrtPriceX96_);
-        pool._initialize(sqrtPriceX96_, tick);
+        // Simulates an already-initialized pool at the same tick but a different sqrt price.
+        uint160 storedSqrtPriceX96 = mispricedPool ? sqrtPriceX96_ - 1 : sqrtPriceX96_;
+        sqrtPriceX96 = storedSqrtPriceX96;
+        pool._initialize(storedSqrtPriceX96, tick);
         return address(pool);
     }
 

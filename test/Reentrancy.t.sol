@@ -68,7 +68,9 @@ contract BurnEngineCallbackReentrancyTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
 
         token.transfer(address(router), 50_000_000e18);
@@ -127,7 +129,9 @@ contract BurnEngineCallbackReentrancyTest is Test {
             MAX_BUY,
             SLIPPAGE_BPS,
             RISE_TICKS,
-            DEADLINE
+            DEADLINE,
+            int24(-887272),
+            int24(887272)
         );
         wbnb.transfer(address(engine2), 1 ether);
         callee.arm(address(engine2), abi.encodeCall(BurnEngine.settleEpoch, ()), address(0));

@@ -137,7 +137,9 @@ contract BurnEngineInvariantTest is Test {
             5_000_000e18,
             150,
             487,
-            300
+            300,
+            int24(-887272),
+            int24(887272)
         );
 
         token.transfer(address(router), 50_000_000e18);

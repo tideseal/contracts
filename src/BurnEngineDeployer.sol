@@ -37,7 +37,9 @@ contract BurnEngineDeployer {
         uint256 maxBuyPerEpoch,
         uint256 maxSlippageBps,
         int256 maxTwapRiseTicks,
-        uint256 deadlineWindow
+        uint256 deadlineWindow,
+        int24 tickLower,
+        int24 tickUpper
     ) external returns (address engine) {
         if (msg.sender != controller) revert OnlyController();
         if (used) revert AlreadyUsed();
@@ -60,7 +62,9 @@ contract BurnEngineDeployer {
                 maxBuyPerEpoch,
                 maxSlippageBps,
                 maxTwapRiseTicks,
-                deadlineWindow
+                deadlineWindow,
+                tickLower,
+                tickUpper
             )
         );
     }
