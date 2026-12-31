@@ -110,17 +110,25 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 
 | Layer | Command | Current result |
 |---|---|---|
-| Unit + invariant tests | `forge test` | 52 unit test functions + 3 invariant suites (7 invariant functions) passing; fork tests skipped without env |
+| Unit + invariant tests | `forge test` | 90 unit test functions + 4 invariant suites (11 invariant functions) passing; `forge test` reports 94 passed, 0 failed, 5 skipped (99 total) without fork env, and 99 passed with `RUN_FORK_TESTS=1` (commit `4d93f37`) |
 | Format | `forge fmt --check` | Clean |
-| BSC fork tests | `RUN_FORK_TESTS=1 BSC_RPC_URL=<BSC RPC> forge test --match-path "test/fork/*" -vv` | 5 passing (Bootstrap, oracle growth, 3 integration) |
+| BSC fork tests | `RUN_FORK_TESTS=1 BSC_RPC_URL=<BSC RPC> forge test --match-path "test/fork/*" -vv` | 5 passing on `4d93f37` (re-run 31 Dec 2026 in Codespace): Bootstrap, oracle growth, 3 integration |
 | Keeper dry-run | `tideseal-keeper --pool <pool> grow-oracle --target-cardinality 16000 --dry-run` | 500-slot chunk: 11,240,932 gas estimate; 32 chunks: 359,709,824 |
-| Static analysis | Slither 0.11.6 | Complete at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream (binaries withdrawn 13 Nov 2026) and was not run |
-| Invariants/fuzz | `test/invariant/*.t.sol` | FeeRouter + FounderPool/FounderLock + BurnEngine invariants (3 suites / 7 invariant functions): each invariant function executes 64 runs of 64 calls (4,096 calls total, 0 reverts). Partial: Bootstrap has unit/fork tests, no stateful handler yet |
+| Static analysis | Slither 0.11.6 | Complete at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream (binaries withdrawn 13 Nov 2026) and was not run. `4d93f37` is test/docs-only (`src/` unchanged since `a981508`); Slither was not rerun on it |
+| Invariants/fuzz | `test/invariant/*.t.sol` | FeeRouter + FounderPool/FounderLock + BurnEngine + Bootstrap invariants (4 suites / 11 invariant functions): each invariant function executes 64 runs of 64 calls (4,096 calls total, 0 reverts). Bootstrap handler covers one-shot/atomicity, invalid configs, non-deployer/replay attempts, post-deploy params/balances, and no-admin-selector invariants. Unit suite also includes 3 fuzz tests (512 runs each) |
 | Spec-to-code review | Internal read-only review | PASS WITH NOTES; Medium/Low gaps fixed or tracked before freeze |
 | Independent review | External or grant-funded human review | Pending (Gate 0) |
 
-Fork evidence from the latest runs:
-- `Bootstrap.fork.t.sol`: deploy gas 9,751,094; token, FounderPool, FeeVault owner, pool tick, LP liquidity, and zero-fee collect verified.
+D-08 coverage added at commit `4d93f37` (test-only, `src/` unchanged):
+- Bootstrap: stateful `BootstrapInvariantTest` (4 invariant functions) + 10 unit tests covering predicted CREATE addresses, dust burn, one-shot `AlreadyDone`/`NotDeployer`, 12 invalid-config kinds, atomic revert on wrong tick / rogue `BurnEngineDeployer` / mint revert / zero liquidity with successful retry, and no admin selectors.
+- Reentrancy: 13 explicit tests. `FeeVault.collect` (router callback + NPM callback), `FeeRouter.route` (malicious TSEA burn callback + malicious WBNB transfer callback), `BurnEngine.settleEpoch` (swap-router callback + `FounderPool.onProtocolBurn` callback), `FounderPool.exerciseRedeem`/`onProtocolBurn` (FounderLock `notifyCommitment`/`notifyRedeem` callback + FeeRouter `route` callback), `FounderLock.claimRedeem`/`claimCommitment` (callback-bearing token and malicious pool `sync` callback).
+- FeeVault junk NFT / recipient squat: junk NFT sent to the vault is not collected; junk NFT pre-sent to the predicted vault address does not squat the immutable `tokenId` binding; junk NFT cannot be approved, transferred, or swept.
+- Both orientations: `DeploymentParamsTest` (tick, sqrtPriceX96, strike, effective FDV for TSEA = token0 and token1) and `BurnEngineOrientationTest` (identical exact buy/amountInMax/baseline in both orientations; breaker skips on normalized rise and buys on fall in both).
+- BurnEngine: exact `effectiveIn`/`amountInMax` assertion, delta=0 and exact grace boundary, expired epoch with existing baseline preserved, multi-epoch latest-only settlement, `OutputMismatch` (under/over delivery), `SpentTooMuch` (siphoning token), constructor guards.
+- FounderPool: spec §7.3 BP1 example exact in Solidity (x/xT/xK exact; 8 wei sync-floor dust in K'/P'), monthly quota reset from post-haircut T, bad-supply reverts, zero-amount check.
+
+Fork evidence from the latest runs on `4d93f37` (31 Dec 2026, Codespace):
+- `Bootstrap.fork.t.sol`: deploy gas 9,757,571; predicted CREATE addresses, token, FounderPool, FeeVault owner, pool tick, LP liquidity, dust burn, and zero-fee collect verified; `NotDeployer`/`AlreadyDone` checked after a real deployment.
 - `OracleGrowth.fork.t.sol`: 1 → 501 → 502 chunks; first 500-slot chunk 11,155,617 gas; second 1-slot chunk 56,349 gas; first swap bumps actual cardinality to 502; 1-hour `observe` succeeds after a second swap.
 - `Integration.fork.t.sol`: fee flow from a 140 WBNB swap (0.238 WBNB LP fees at the 68% LP share), routed 90/5/3/2; month-1 / epoch-5 settlement on a real Pool and SwapRouter; BP1 split and FounderLock tranche verified; below-minSpend retry and circuit-breaker skip verified.
 

@@ -189,7 +189,7 @@ Rules:
 
 Publish the full list of addresses, transaction hashes, and predicted-vs-actual checks. At minimum verify:
 
-- [ ] `TSEA.totalSupply()` equals 1,000,000,000 TSEA minus at most a few wei of dust burned by Bootstrap (fork test observed 921 wei dust).
+- [ ] `TSEA.totalSupply()` equals 1,000,000,000 TSEA minus at most a few wei of dust burned by Bootstrap (fork test bound `< 1e6` wei; previous run observed 921 wei dust).
 - [ ] `TSEA.balanceOf(FounderPool)` == 30,000,000 TSEA; `redeemRemaining` == 10,000,000; `commitmentUnvested` == 20,000,000; `month()` == 0; `FounderLock.VEST_MONTHS()` == 60 and `COMMITMENT_LOCK_MONTHS()` == 36.
 - [ ] `FeeVault.tokenId()` equals the minted token ID; `NPM.ownerOf(tokenId)` == `FeeVault`.
 - [ ] `FeeVault` is the LP position owner and `NPM.positions(tokenId)` reports the expected TSEA/WBNB pair, fee 2500, tickLower, tickUpper, and liquidity > 0.
@@ -210,15 +210,15 @@ forge test
 RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com forge test --match-path "test/fork/*" -vv
 ```
 
-Latest results on 31 December 2026:
+Latest results on 31 December 2026 (commit `4d93f37`; test/docs-only after `a981508`, `src/` unchanged):
 
-- Unit + invariants: 52 unit test functions + 3 invariant suites (7 invariant functions) passing without fork env (TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3). Invariants cover FeeRouter conservation, FounderPool/FounderLock solvency/accounting, and BurnEngine supply/WBNB/epoch-finality; new unit tests cover Bootstrap one-shot/onlyDeployer/bad-config, partial Redeem cumulative quota, and unauthorized lock notifications/claims.
-- Slither 0.11.6 at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run.
-- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified. Fork configs use the spec v1.4 FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
+- Unit + invariants: **90 unit test functions + 4 invariant suites (11 invariant functions)** passing without fork env (TSEA 9, FeeVault 14, FeeRouter 9, FounderPool 16, BurnEngine 18, Bootstrap 10, BurnEngineOrientation 2, DeploymentParams 3, Reentrancy 9). `forge test` reports **94 passed, 0 failed, 5 skipped (99 total)**; with `RUN_FORK_TESTS=1`, 99 passed. Invariants now cover FeeRouter conservation, FounderPool/FounderLock solvency/accounting, BurnEngine supply/WBNB/epoch-finality, and Bootstrap one-shot/atomicity/params/no-admin. Explicit D-08 tests add 13 reentrancy tests, 3 junk-NFT/recipient-squat tests, both-orientation tick/strike/FDV and BurnEngine tests, exact `effectiveIn`/`amountInMax`/`OutputMismatch`/`SpentTooMuch` and epoch-boundary tests, Bootstrap one-shot/atomicity tests, and the spec §7.3 BP1 example in Solidity. Each invariant function executes 64 runs × 64 calls (4,096 calls, 0 reverts).
+- Slither 0.11.6 at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run. Slither was not rerun on the test-only `4d93f37` commit.
+- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,757,571 on `4d93f37`; predicted addresses, pool tick, LP owner, dust burn (`< 1e6` wei bound), zero-fee collect, and post-deploy `NotDeployer`/`AlreadyDone` verified. Fork configs use the spec v1.4 FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
 - `OracleGrowth.fork.t.sol`: 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.
 - `Integration.fork.t.sol`: 3 passing; real fee flow (140 WBNB swap → 0.238 WBNB LP fees → 90/5/3/2 split), month-1 / epoch-5 settlement with real SwapRouter and Pool, BP1 + FounderLock tranche verified; below-minSpend wait/retry; circuit-breaker skip after a >487-tick rise.
 
-Fork tests are skipped automatically when `RUN_FORK_TESTS` is not set. The fork suite uses real PancakeSwap v3 contracts; do not replace it with mocks when checking deployment behavior.
+Fork tests are skipped automatically when `RUN_FORK_TESTS` is not set. The fork suite uses real PancakeSwap v3 contracts; do not replace it with mocks when checking deployment behavior. Local unit/invariant tests use test-only mocks (`test/mocks/`) for NPM/pool/router/FounderPool/token callbacks.
 
 ## What can go wrong after deployment
 

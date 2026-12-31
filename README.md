@@ -57,13 +57,13 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
   forge test --match-path "test/fork/*" -vv
 ```
 
-Current results (31 December 2026):
+Current results (31 December 2026, commit `4d93f37`; source files unchanged since `a981508`):
 
-- 52 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3.
-- 3 stateful invariant suites (7 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting, and supply/vesting monotonicity; BurnEngine supply burn-only with no leftover TSEA in the engine, WBNB conservation between engine and router, and epoch-finality monotonicity. Each invariant function executes 64 runs of 64 calls (4,096 calls total, 0 reverts). Bootstrap still has unit and fork tests rather than a stateful handler.
-- 5 BSC fork tests passing: Bootstrap end-to-end; chunked oracle growth + `observe`; fee flow → settle → BP1 integration; below-minSpend retry; circuit-breaker skip.
+- 90 unit test functions passing: TSEA 9, FeeVault 14, FeeRouter 9, FounderPool 16, BurnEngine 18, Bootstrap 10, BurnEngineOrientation 2, DeploymentParams 3, Reentrancy 9. This includes 3 fuzz tests (512 runs each), 13 explicit reentrancy tests, 3 junk-NFT/recipient-squat tests, both-orientation tick/strike/FDV and BurnEngine tests, exact `effectiveIn`/`amountInMax`/`OutputMismatch`/`SpentTooMuch` and epoch-boundary tests, Bootstrap one-shot/atomicity tests, and the spec §7.3 BP1 example in Solidity.
+- 4 stateful invariant suites (11 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting, and supply/vesting monotonicity; BurnEngine supply burn-only with no leftover TSEA in the engine, WBNB conservation between engine and router, and epoch-finality monotonicity; Bootstrap one-shot outcomes, deploy-state/atomicity consistency, post-deploy params/balances, and absence of admin selectors. Each invariant function executes 64 runs of 64 calls (4,096 calls total, 0 reverts).
+- `forge test` without fork env: **94 passed, 0 failed, 5 skipped** (99 total). With `RUN_FORK_TESTS=1`: **5 BSC fork tests passed** on `4d93f37` (99 passed total): Bootstrap end-to-end (deploy gas 9,757,571); chunked oracle growth + `observe`; fee flow → settle → BP1 integration; below-minSpend retry; circuit-breaker skip.
 - Off-chain math, keeper, and report generator in [`tideseal/tools`](https://github.com/tideseal/tools) (Rust): 10 core tests, 2 keeper tests, and 2 report tests.
-- Slither 0.11.6 static analysis at commit `a981508` completed with 65 results across 14 detector classes and no Critical/High findings; raw log and triage live in the private HQ audit folder. Aderyn was not run because upstream retired it. Independent human audit is still pending (Gate 0).
+- Slither 0.11.6 static analysis at commit `a981508` completed with 65 results across 14 detector classes and no Critical/High findings; raw log and triage live in the private HQ audit folder. Aderyn was not run because upstream retired it. The later commit `4d93f37` is test-only (`src/` unchanged) and Slither was not rerun on it. Independent human audit is still pending (Gate 0).
 
 > Mainnet keys never go into Codespaces. Deployment happens only after independent audit (Gate 0), from a hardware wallet, with the audited commit recorded in `docs/DEPLOYMENT.md`.
 
