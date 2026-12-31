@@ -11,7 +11,7 @@
 | Chain | BNB Smart Chain (BEP-20) |
 | Total supply | 1,000,000,000 TSEA, fixed at deployment, 18 decimals |
 | Contract | `src/TSEA.sol` (OpenZeppelin ERC20 5.7.0, Solidity 0.8.30) |
-| Powers | No owner, mint, pause, blacklist, tax, or proxy. Holders can only burn their own tokens via `burn(uint256)`. |
+| Powers | Fixed supply; holders can only burn their own tokens via `burn(uint256)`. The token contract exposes no owner, mint, pause, blacklist, tax, or proxy functions. |
 | License | MIT, except `src/libraries/TickMath.sol` (GPL-2.0-or-later, ported from Uniswap v3-core) |
 
 There is no presale and no public sale. The only non-liquidity allocation is the 3% FounderPool described below (spec v1.4: 97% LP / 1% Redeem / 2% Commitment).
@@ -107,7 +107,7 @@ The holdback in step 7 means the WBNB actually used is slightly below the 25% ce
 
 ### Commitment (20,000,000 TSEA)
 
-- `sync()` is permissionless and idempotent. Each month `1..120`, the tranche `K / (121 - lastVestMonth)` moves to `FounderLock` and `commitmentUnvested` decreases. Month 1 moves `20,000,000 / 120 = 166,666.666666666666666666` TSEA.
+- `sync()` is permissionless and idempotent. For each matured month `m` from `lastVestMonth + 1` to `m(now)`, the tranche `K / (121 - m)` moves to `FounderLock` and `commitmentUnvested` decreases. Month 1 moves `20,000,000 / 120 = 166,666.666666666666666666` TSEA.
 - `sync()` runs at the start of `onProtocolBurn`, `exerciseRedeem`, `burnExpiredRedeem`, and `FounderLock.claimCommitment`.
 
 ### FounderLock
@@ -128,7 +128,7 @@ xK = x - xT
 
 `S` is `totalSupply()` before the engine burn, `P = T + K` after `sync()`. `x` is burned from the FounderPool balance and split pro-rata between Redeem and Commitment. Tokens already in `FounderLock` are never touched. A voluntary `TSEA.burn` by any holder does not trigger BP1.
 
-The "3%" founder share (1% Redeem + 2% Commitment) is therefore an initial ceiling, not a fixed percentage forever. At each engine buyback BP1 preserves the pool ratio `P / S`; what moves it is everything else. Commitment vesting and Redeem exercises move tokens out of the FounderPool into `FounderLock` (P falls while S is unchanged), so the founder share of supply falls. TSEA-side fee burns, voluntary burns, and engine burns (the pool burns x in the same step) shrink S without touching tokens already in FounderLock, so the founder share of supply rises as supply shrinks. The 3% ceiling is not re-imposed between events. Tokens moved to FounderLock by an early Redeem exercise or a vested Commitment tranche are no longer part of P and are not subject to later BP1 haircuts.
+The "3%" founder share (1% Redeem + 2% Commitment) is therefore an initial ceiling, not a fixed percentage forever. At each engine buyback BP1 preserves the pool ratio `P / S`; everything else moves it. Commitment vesting and Redeem exercises move tokens out of the FounderPool into `FounderLock` (`P` falls while `S` is unchanged), so the pool ratio falls. TSEA-side fee burns and voluntary burns shrink `S` without changing `P`, so the pool ratio rises. An engine buyback burns `B` from the market and `x` from the pool in the same settlement, leaving `P / S` where BP1 set it; tokens already in `FounderLock` are never haircuted, so their share of supply rises as supply shrinks. The 3% ceiling is not re-imposed between events. Once Redeem or Commitment tokens reach `FounderLock`, they are outside `P` and immune to later BP1 haircuts.
 
 Example (v1.4 allocation, month 12, no exercise; exact wei math): `S = 1,000,000,000`, `P = 28,000,000` (`T = 10,000,000`, `K = 18,000,000` after 12 monthly Commitment tranches), `B = 5,000,000`:
 
@@ -145,8 +145,8 @@ Example (v1.4 allocation, month 12, no exercise; exact wei math): `S = 1,000,000
 The 10% non-burn share of WBNB fees is split across three separate 2-of-3 Safe multisigs (ops, bounty, community). Before Gate 0 closes, each Safe must have the founder plus two independent signers, and all addresses must be published.
 
 - **Contributor pay (spec v1.4 E2):** from Gate 1 onward, contributor pay including the founder is capped at 40% of OpsVault, requires an invoice plus approval from another signer, and is paid in WBNB/stablecoins (not TSEA) so the founder can earn without selling tokens. Founder approval can never be the sole approval for the founder's own payment; every payment is logged publicly.
-- **Tide POL (spec v1.4 E4):** Protocol-Owned Liquidity starts early, without waiting for Gate 2. Once the OpsVault holds at least 0.05 WBNB (or at Gate 1, whichever comes first), up to 20% of OpsVault WBNB inflow may be allocated each month: half swaps to TSEA on the open market and the rest is paired as a wide-range PancakeSwap v3 TSEA/WBNB LP position held by the OpsVault Safe (not `FeeVault`, whose LP is untouched). Monthly cap, public transaction records, and disclosure of impermanent-loss risk apply; audit/bounty/community funds are never used. POL adds WBNB bid depth and market-buys TSEA; it is not a price floor and does not restrict trading.
+- **Tide POL (spec v1.4 E4):** Protocol-Owned Liquidity starts early, without waiting for Gate 2. Once the OpsVault holds at least 0.05 WBNB (or at Gate 1, whichever comes first), up to 20% of monthly OpsVault WBNB inflow may be allocated: half of the WBNB buys TSEA on the open market, and the TSEA bought plus the other half of the WBNB are paired into a wide-range PancakeSwap v3 TSEA/WBNB LP position held by the OpsVault Safe (not `FeeVault`, whose LP is untouched). Monthly cap, public transaction records, and disclosure of impermanent-loss risk apply; audit/bounty/community funds are never used. POL adds WBNB bid depth and market-buys TSEA; it is not a price floor and does not restrict trading.
 
 ## What is not promised
 
-No presale, no listing promise, no price support, no return, no yield, no buyback guarantee, and no claim that TSEA is audited, ZK-based, or post-quantum-ready. The Tide Engine can skip epochs (circuit breaker, expired window, low reservoir, oracle not ready), and fees depend on trading activity.
+There is no presale or public sale, and the project does not promise a listing, price support, return, yield, or buyback. TSEA is a meme coin with no intrinsic value and no expectation of financial return; it is not audited, ZK-based, or post-quantum-ready. The Tide Engine can skip epochs (circuit breaker, expired window, low reservoir, oracle not ready), and fees depend on trading activity.

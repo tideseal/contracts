@@ -10,8 +10,8 @@ All of these must be true before a mainnet transaction is sent:
 - [ ] Audit funding or a letter of intent secured, and the audit report or status linked from the org README.
 - [ ] Final parameters frozen and the audit commit recorded here; the deployment commit equals the audited commit.
 - [ ] FeeVault ownership verification, full ownership map, and a fork/testnet deployment simulation completed.
-- [ ] Three separate 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault) with independent signers, addresses published before deployment.
-- [ ] Spec v1.4 policies published: E1 (Redeem vesting 12 + 60 months; Commitment claimable month 36), E2 (founder/contributor pay from OpsVault <=40%, invoice + co-signer, WBNB/stable not TSEA), E4 (Tide POL via OpsVault starting once OpsVault has >=0.05 WBNB or at Gate 1, up to 20% of WBNB inflow per month, separate Safe-held LP, monthly disclosure).
+- [ ] Three separate 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault), each with the founder plus two independent signers, addresses published before deployment.
+- [ ] Spec v1.4 policies published: E1 (Redeem vesting 12 + 60 months; Commitment claimable month 36), E2 (founder/contributor pay from OpsVault ≤40%, invoice + co-signer, WBNB/stable not TSEA), E4 (Tide POL via OpsVault starting once OpsVault has ≥0.05 WBNB or at Gate 1, up to 20% of monthly WBNB inflow: half buys TSEA, then that TSEA and the other half are paired into a wide-range TSEA/WBNB LP position held by the OpsVault Safe, monthly disclosure).
 - [ ] Deployer action executed from a hardware wallet on a clean machine, not from Codespaces or this repository.
 - [ ] Oracle growth plan and keeper funded with a small, low-balance hot key (never a Safe signer or the deployer key).
 
@@ -212,8 +212,8 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com forge test --match-p
 
 Latest results on 31 December 2026:
 
-- Unit + invariants: 55 passing without fork env (52 unit test functions + 3 invariant suites / 7 invariants; TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3). Invariants cover FeeRouter conservation, FounderPool/FounderLock solvency/accounting, and BurnEngine supply/WBNB/epoch-finality; new unit tests cover Bootstrap one-shot/onlyDeployer/bad-config, partial Redeem cumulative quota, and unauthorized lock notifications/claims.
-- Slither 0.11.6: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run.
+- Unit + invariants: 52 unit test functions + 3 invariant suites (7 invariant functions) passing without fork env (TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3). Invariants cover FeeRouter conservation, FounderPool/FounderLock solvency/accounting, and BurnEngine supply/WBNB/epoch-finality; new unit tests cover Bootstrap one-shot/onlyDeployer/bad-config, partial Redeem cumulative quota, and unauthorized lock notifications/claims.
+- Slither 0.11.6 at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run.
 - `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,751,094; predicted addresses, pool tick, LP owner, dust burn, zero-fee collect verified. Fork configs use the spec v1.4 FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
 - `OracleGrowth.fork.t.sol`: 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.
 - `Integration.fork.t.sol`: 3 passing; real fee flow (140 WBNB swap → 0.238 WBNB LP fees → 90/5/3/2 split), month-1 / epoch-5 settlement with real SwapRouter and Pool, BP1 + FounderLock tranche verified; below-minSpend wait/retry; circuit-breaker skip after a >487-tick rise.

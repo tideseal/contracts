@@ -25,7 +25,7 @@ Build configuration: `foundry.toml` (Solidity 0.8.30, optimizer 200, `via_ir = t
 ## Out of scope
 
 - `test/` mocks and test-only contracts, except as a check on what the tests actually exercise.
-- `tideseal/tools` Rust workspace, keeper, CLI, and any off-chain operators.
+- `tideseal/tools` Rust workspace, keeper, CLI, report generator, and any off-chain operators.
 - Frontend, Cloudflare Pages site, dashboards, Telegram/Discord bots, and social accounts.
 - PancakeSwap v3 and OpenZeppelin internals. Their behavior is an external assumption and should be checked at the integration boundary, not re-audited from scratch.
 - Economic games outside the contracts, exchange listings, market making, and legal/securities classification.
@@ -110,12 +110,12 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 
 | Layer | Command | Current result |
 |---|---|---|
-| Unit + invariant tests | `forge test` | 55 passing (52 unit test functions + 3 invariant suites / 7 invariants; fork tests skipped without env) |
+| Unit + invariant tests | `forge test` | 52 unit test functions + 3 invariant suites (7 invariant functions) passing; fork tests skipped without env |
 | Format | `forge fmt --check` | Clean |
 | BSC fork tests | `RUN_FORK_TESTS=1 BSC_RPC_URL=<BSC RPC> forge test --match-path "test/fork/*" -vv` | 5 passing (Bootstrap, oracle growth, 3 integration) |
 | Keeper dry-run | `tideseal-keeper --pool <pool> grow-oracle --target-cardinality 16000 --dry-run` | 500-slot chunk: 11,240,932 gas estimate; 32 chunks: 359,709,824 |
-| Static analysis | Slither 0.11.6 | Complete: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream (binaries withdrawn 13 Nov 2026) and was not run |
-| Invariants/fuzz | `test/invariant/*.t.sol` | FeeRouter + FounderPool/FounderLock + BurnEngine invariants (3 suites / 7 invariants): each 64 runs × 4,096 calls, 0 reverts. Partial: Bootstrap has unit/fork tests, no stateful handler yet |
+| Static analysis | Slither 0.11.6 | Complete at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream (binaries withdrawn 13 Nov 2026) and was not run |
+| Invariants/fuzz | `test/invariant/*.t.sol` | FeeRouter + FounderPool/FounderLock + BurnEngine invariants (3 suites / 7 invariant functions): each invariant function executes 64 runs of 64 calls (4,096 calls total, 0 reverts). Partial: Bootstrap has unit/fork tests, no stateful handler yet |
 | Spec-to-code review | Internal read-only review | PASS WITH NOTES; Medium/Low gaps fixed or tracked before freeze |
 | Independent review | External or grant-funded human review | Pending (Gate 0) |
 
