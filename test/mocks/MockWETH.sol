@@ -20,3 +20,20 @@ contract MockWETH is ERC20 {
         _mint(msg.sender, msg.value);
     }
 }
+
+/// @dev Test-only non-standard WETH: transferFrom additionally burns `extraSiphon` from the sender
+///      without needing extra allowance. Models a weird token that makes BurnEngine's balance drop
+///      by more than the router-reported input, so `SpentTooMuch` can be exercised.
+contract SiphoningWETH is MockWETH {
+    uint256 public extraSiphon;
+
+    function setExtraSiphon(uint256 amount) external {
+        extraSiphon = amount;
+    }
+
+    function transferFrom(address from, address to, uint256 amount) public override returns (bool) {
+        bool ok = super.transferFrom(from, to, amount);
+        if (ok && extraSiphon > 0) _burn(from, extraSiphon);
+        return ok;
+    }
+}

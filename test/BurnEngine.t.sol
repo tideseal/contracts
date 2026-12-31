@@ -6,7 +6,7 @@ import {Math} from "@openzeppelin/contracts/utils/math/Math.sol";
 import {TSEA} from "../src/TSEA.sol";
 import {BurnEngine} from "../src/BurnEngine.sol";
 import {TickMath} from "../src/libraries/TickMath.sol";
-import {MockWETH} from "./mocks/MockWETH.sol";
+import {MockWETH, SiphoningWETH} from "./mocks/MockWETH.sol";
 import {MockPool} from "./mocks/MockPool.sol";
 import {MockSwapRouter} from "./mocks/MockSwapRouter.sol";
 import {MockFounderPool} from "./mocks/MockFounderPool.sol";
@@ -76,12 +76,29 @@ contract BurnEngineTest is Test {
     }
 
     function _priceWad(int24 tick) internal view returns (uint256) {
+        return _priceWadFor(tokenIsToken0, tick);
+    }
+
+    function _priceWadFor(bool isToken0, int24 tick) internal pure returns (uint256) {
         uint160 s = TickMath.getSqrtRatioAtTick(tick);
         uint256 sq = uint256(s) * uint256(s);
-        if (tokenIsToken0) {
+        if (isToken0) {
             return Math.mulDiv(sq, 1e18, uint256(1) << 192);
         }
         return Math.mulDiv(1e18, uint256(1) << 192, sq);
+    }
+
+    function _quoteAtTick(int24 tick, uint256 baseAmount, address baseToken, address quoteToken)
+        internal
+        pure
+        returns (uint256)
+    {
+        uint160 sqrtRatioX96 = TickMath.getSqrtRatioAtTick(tick);
+        uint256 s = uint256(sqrtRatioX96);
+        if (baseToken < quoteToken) {
+            return Math.mulDiv(s * s, baseAmount, uint256(1) << 192);
+        }
+        return Math.mulDiv(baseAmount, uint256(1) << 192, s * s);
     }
 
     function _setTwap(int24 meanTick) internal {
@@ -277,5 +294,290 @@ contract BurnEngineTest is Test {
             RISE_TICKS,
             DEADLINE
         );
+    }
+
+    function test_ConstructorRejectsZeroStartTimeZeroSlippageAndCodelessTargets() public {
+        address eoa = makeAddr("codeless");
+
+        vm.expectRevert(BurnEngine.BadParams.selector);
+        new BurnEngine(
+            address(token),
+            address(wbnb),
+            address(pool),
+            address(router),
+            address(founderPool),
+            0,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            SLIPPAGE_BPS,
+            RISE_TICKS,
+            DEADLINE
+        );
+
+        vm.expectRevert(BurnEngine.BadParams.selector);
+        new BurnEngine(
+            address(token),
+            address(wbnb),
+            address(pool),
+            address(router),
+            address(founderPool),
+            START,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            0,
+            RISE_TICKS,
+            DEADLINE
+        );
+
+        vm.expectRevert(BurnEngine.BadParams.selector);
+        new BurnEngine(
+            address(token),
+            address(wbnb),
+            eoa,
+            address(router),
+            address(founderPool),
+            START,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            SLIPPAGE_BPS,
+            RISE_TICKS,
+            DEADLINE
+        );
+
+        vm.expectRevert(BurnEngine.BadParams.selector);
+        new BurnEngine(
+            address(token),
+            address(wbnb),
+            address(pool),
+            eoa,
+            address(founderPool),
+            START,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            SLIPPAGE_BPS,
+            RISE_TICKS,
+            DEADLINE
+        );
+
+        vm.expectRevert(BurnEngine.BadParams.selector);
+        new BurnEngine(
+            address(token),
+            address(wbnb),
+            address(pool),
+            address(router),
+            eoa,
+            START,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            SLIPPAGE_BPS,
+            RISE_TICKS,
+            DEADLINE
+        );
+
+        vm.expectRevert(BurnEngine.BadParams.selector);
+        new BurnEngine(
+            address(token),
+            address(wbnb),
+            address(pool),
+            address(router),
+            address(founderPool),
+            START,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            SLIPPAGE_BPS,
+            0,
+            DEADLINE
+        );
+    }
+
+    function test_SettleAtDeltaZeroAndExactGraceBoundaryBuys() public {
+        _fundReservoir(2 ether);
+        _setTwap(baseTick);
+
+        // delta = 0: settle exactly at the epoch boundary.
+        vm.warp(START + EPOCH);
+        engine.settleEpoch();
+        assertEq(engine.lastFinalizedEpoch(), 1);
+        assertEq(founderPool.calls(), 1);
+
+        // delta = maxSettleDelay (1800s): last valid second, still settles.
+        vm.warp(START + 2 * EPOCH + MAX_DELAY);
+        engine.settleEpoch();
+        assertEq(engine.lastFinalizedEpoch(), 2);
+        assertEq(founderPool.calls(), 2);
+        assertTrue(engine.lastTwapSet());
+    }
+
+    function test_ExpiredEpochPreservesExistingTwapBaseline() public {
+        _fundReservoir(2 ether);
+        _setTwap(baseTick);
+        vm.warp(START + EPOCH + 600);
+        engine.settleEpoch();
+        assertEq(engine.lastFinalizedEpoch(), 1);
+        int256 baseline = engine.lastTseaTick();
+        assertTrue(engine.lastTwapSet());
+        uint256 reservoirAfter1 = wbnb.balanceOf(address(engine));
+        uint256 callsAfter1 = founderPool.calls();
+        uint256 supplyAfter1 = token.totalSupply();
+
+        // Move the TWAP far away; the expired epoch must not touch lastTseaTick / lastTwapSet / reservoir.
+        int24 movedTick = tokenIsToken0 ? int24(int256(baseTick) + 1000) : int24(int256(baseTick) - 1000);
+        _setTwap(movedTick);
+        vm.warp(START + 2 * EPOCH + MAX_DELAY + 1);
+        engine.settleEpoch();
+
+        assertEq(engine.lastFinalizedEpoch(), 2, "expired epoch finalized");
+        assertTrue(engine.lastTwapSet(), "baseline flag cleared on expiry");
+        assertEq(engine.lastTseaTick(), baseline, "baseline moved on expiry");
+        assertEq(wbnb.balanceOf(address(engine)), reservoirAfter1, "reservoir moved on expiry");
+        assertEq(founderPool.calls(), callsAfter1, "expired epoch bought");
+        assertEq(token.totalSupply(), supplyAfter1, "expired epoch burned");
+    }
+
+    function test_OnlyLatestEpochSettlesWhenMultipleElapsed() public {
+        _fundReservoir(2 ether);
+        _setTwap(baseTick);
+
+        // Epoch 1 window is skipped entirely; settle lands in epoch 3's window.
+        vm.warp(START + 3 * EPOCH + 600);
+        engine.settleEpoch();
+        assertEq(engine.lastFinalizedEpoch(), 3, "only the latest boundary may settle");
+        assertEq(founderPool.calls(), 1, "exactly one buyback");
+        assertGt(founderPool.lastBurned(), 0);
+
+        vm.expectRevert(BurnEngine.NothingToSettle.selector);
+        engine.settleEpoch();
+    }
+
+    function test_AmountInMaxIsTwapCostPlusSlippageCeil() public {
+        _fundReservoir(1 ether);
+        _setTwap(baseTick);
+        _warpEpoch(1, 600);
+
+        engine.settleEpoch();
+
+        uint256 expectedOut = 245_462_175_214_463_311_682_501;
+        uint256 spend = (1 ether * SPEND_BPS) / 10_000;
+        assertEq(router.swapCalls(), 1);
+        assertEq(router.lastAmountOut(), expectedOut, "desiredOut changed");
+        assertEq(router.lastAmountInMaximum(), 249_318_890_624_999_999, "amountInMax changed");
+        assertLe(router.lastAmountInMaximum(), spend, "amountInMax above spend");
+        assertEq(wbnb.allowance(address(engine), address(router)), 0, "approval not reset");
+
+        uint256 twapIn = _quoteAtTick(baseTick, expectedOut, address(token), address(wbnb));
+        uint256 expectedMax = twapIn + (twapIn * SLIPPAGE_BPS + 10_000 - 1) / 10_000;
+        if (expectedMax > spend) expectedMax = spend;
+        assertEq(router.lastAmountInMaximum(), expectedMax, "amountInMax != TWAP cost + ceil(1.5%)");
+    }
+
+    function test_RevertsOutputMismatchOnUnderAndOverDelivery() public {
+        _fundReservoir(1 ether);
+        _setTwap(baseTick);
+        _warpEpoch(1, 600);
+
+        int256[3] memory deltas = [int256(-1), int256(1), int256(-1e18)];
+        for (uint256 i; i < deltas.length; i++) {
+            router.setOutputDelta(deltas[i]);
+            vm.expectRevert(BurnEngine.OutputMismatch.selector);
+            engine.settleEpoch();
+            assertEq(engine.lastFinalizedEpoch(), 0, "state leaked on OutputMismatch");
+            assertFalse(engine.lastTwapSet(), "TWAP baseline leaked on OutputMismatch");
+            assertEq(founderPool.calls(), 0, "FounderPool notified on OutputMismatch");
+            assertEq(router.swapCalls(), 0, "swap state leaked on OutputMismatch");
+            assertEq(wbnb.allowance(address(engine), address(router)), 0, "approval leaked");
+        }
+
+        router.setOutputDelta(0);
+        engine.settleEpoch();
+        assertEq(router.swapCalls(), 1);
+        assertEq(engine.lastFinalizedEpoch(), 1);
+        assertEq(founderPool.calls(), 1);
+    }
+
+    function test_RevertsSpentTooMuchWhenTokenSiphonsExtra() public {
+        // Non-standard WBNB that burns an extra 0.05 WBNB from the engine during the router pull.
+        SiphoningWETH sip = new SiphoningWETH();
+        bool sipIsToken0 = address(token) < address(sip);
+        int24 sipBaseTick = sipIsToken0 ? int24(-138155) : int24(138155);
+        MockPool sipPool = new MockPool();
+        MockSwapRouter sipRouter = new MockSwapRouter(address(sip), address(token));
+        MockFounderPool sipFounderPool = new MockFounderPool();
+        BurnEngine sipEngine = new BurnEngine(
+            address(token),
+            address(sip),
+            address(sipPool),
+            address(sipRouter),
+            address(sipFounderPool),
+            START,
+            EPOCH,
+            TWAP_WINDOW,
+            MAX_DELAY,
+            MIN_SPEND,
+            SPEND_BPS,
+            MAX_SPEND,
+            MAX_BUY,
+            SLIPPAGE_BPS,
+            RISE_TICKS,
+            DEADLINE
+        );
+        uint256 initialSupply = token.totalSupply();
+        token.transfer(address(sipRouter), 50_000_000e18);
+        sip.deposit{value: 6 ether}();
+        sip.transfer(address(sipRouter), 5 ether);
+        sip.transfer(address(sipEngine), 1 ether);
+        sipPool.setMeanTick(sipBaseTick, uint32(TWAP_WINDOW));
+        sipRouter.setPriceWad(_priceWadFor(sipIsToken0, sipBaseTick));
+
+        // Normal router input is ~0.2456 WBNB; amountInMax is ~0.2493 WBNB. Siphoning 0.05 WBNB makes
+        // the engine's balance drop ~0.2956 WBNB, which exceeds both amountInMax and spend (0.25).
+        sip.setExtraSiphon(0.05 ether);
+        vm.warp(START + EPOCH + 600);
+
+        vm.expectRevert(BurnEngine.SpentTooMuch.selector);
+        sipEngine.settleEpoch();
+        assertEq(sipEngine.lastFinalizedEpoch(), 0, "state leaked on SpentTooMuch");
+        assertFalse(sipEngine.lastTwapSet(), "TWAP baseline leaked on SpentTooMuch");
+        assertEq(sipFounderPool.calls(), 0, "FounderPool notified on SpentTooMuch");
+        assertEq(token.totalSupply(), initialSupply, "TSEA burned on SpentTooMuch");
+        assertEq(sip.balanceOf(address(sipEngine)), 1 ether, "reservoir changed on SpentTooMuch");
+        assertEq(sip.balanceOf(address(sipRouter)), 5 ether, "router balance changed on SpentTooMuch");
+
+        // Without the siphon the same epoch settles normally.
+        sip.setExtraSiphon(0);
+        sipEngine.settleEpoch();
+        assertEq(sipEngine.lastFinalizedEpoch(), 1);
+        assertTrue(sipEngine.lastTwapSet());
+        assertEq(sipFounderPool.calls(), 1);
+        assertLt(token.totalSupply(), initialSupply);
     }
 }

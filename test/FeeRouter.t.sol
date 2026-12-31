@@ -5,6 +5,7 @@ import {Test} from "forge-std/Test.sol";
 import {TSEA} from "../src/TSEA.sol";
 import {FeeRouter} from "../src/FeeRouter.sol";
 import {MockWETH} from "./mocks/MockWETH.sol";
+import {CallbackERC20} from "./mocks/CallbackERC20.sol";
 
 contract FeeRouterTest is Test {
     TSEA internal token;
@@ -55,6 +56,26 @@ contract FeeRouterTest is Test {
         FeeRouter fresh = new FeeRouter(address(token), address(wbnb), address(this), ops, bounty, community);
         fresh.route();
         assertEq(wbnb.balanceOf(address(fresh)), 0);
+    }
+
+    function test_RouteSecondCallIsIdempotentNoOp() public {
+        router.route();
+        uint256 supplyAfterFirst = token.totalSupply();
+        uint256 opsAfterFirst = wbnb.balanceOf(ops);
+        uint256 bountyAfterFirst = wbnb.balanceOf(bounty);
+        uint256 communityAfterFirst = wbnb.balanceOf(community);
+        uint256 engineAfterFirst = wbnb.balanceOf(address(this));
+
+        vm.prank(makeAddr("anyone"));
+        router.route();
+
+        assertEq(token.totalSupply(), supplyAfterFirst, "second route burned TSEA");
+        assertEq(token.balanceOf(address(router)), 0);
+        assertEq(wbnb.balanceOf(ops), opsAfterFirst);
+        assertEq(wbnb.balanceOf(bounty), bountyAfterFirst);
+        assertEq(wbnb.balanceOf(community), communityAfterFirst);
+        assertEq(wbnb.balanceOf(address(this)), engineAfterFirst);
+        assertEq(wbnb.balanceOf(address(router)), 0);
     }
 
     function test_RouteRevertsWhenBurnEngineHasNoCode() public {
@@ -113,5 +134,63 @@ contract FeeRouterTest is Test {
         assertEq(communityDelta, (wbnbAmt * 200) / 10_000);
         assertEq(selfDelta, wbnbAmt - opsDelta - bountyDelta - communityDelta);
         assertEq(wbnb.balanceOf(address(r)), 0);
+    }
+
+    function test_RouteReentrancyFromMaliciousTseaBurnBlocked() public {
+        CallbackERC20 evilTsea = new CallbackERC20("Evil TSEA", "ETSEA");
+        CallbackERC20 evilWbnb = new CallbackERC20("Evil WBNB", "EWBNB");
+        address eOps = makeAddr("eOps");
+        address eBounty = makeAddr("eBounty");
+        address eCommunity = makeAddr("eCommunity");
+        FeeRouter r = new FeeRouter(address(evilTsea), address(evilWbnb), address(this), eOps, eBounty, eCommunity);
+
+        evilTsea.mint(address(r), 1_000e18);
+        evilWbnb.deposit{value: 10 ether}();
+        evilWbnb.transfer(address(r), 10 ether);
+        evilTsea.arm(address(r), abi.encodeCall(FeeRouter.route, ()), address(0));
+
+        r.route();
+
+        assertTrue(evilTsea.callbackAttempted(), "burn callback not attempted");
+        assertFalse(evilTsea.callbackSucceeded(), "reentrant route succeeded");
+        assertEq(bytes32(evilTsea.callbackRevertSelector()), bytes32(FeeRouter.Reentrancy.selector));
+        assertEq(evilTsea.totalSupply(), 0, "TSEA should be burned exactly once");
+        assertEq(evilTsea.balanceOf(address(r)), 0);
+
+        uint256 opsExp = (10 ether * 500) / 10_000;
+        uint256 bountyExp = (10 ether * 300) / 10_000;
+        uint256 communityExp = (10 ether * 200) / 10_000;
+        assertEq(evilWbnb.balanceOf(eOps), opsExp);
+        assertEq(evilWbnb.balanceOf(eBounty), bountyExp);
+        assertEq(evilWbnb.balanceOf(eCommunity), communityExp);
+        assertEq(evilWbnb.balanceOf(address(this)), 10 ether - opsExp - bountyExp - communityExp);
+        assertEq(evilWbnb.balanceOf(address(r)), 0);
+    }
+
+    function test_RouteReentrancyFromMaliciousWbnbTransferBlocked() public {
+        CallbackERC20 evilWbnb = new CallbackERC20("Evil WBNB", "EWBNB");
+        FeeRouter r = new FeeRouter(address(token), address(evilWbnb), address(this), ops, bounty, community);
+        token.transfer(address(r), 1_000e18);
+        evilWbnb.deposit{value: 10 ether}();
+        evilWbnb.transfer(address(r), 10 ether);
+        evilWbnb.arm(address(r), abi.encodeCall(FeeRouter.route, ()), address(0));
+        uint256 supplyBefore = token.totalSupply();
+
+        r.route();
+
+        assertTrue(evilWbnb.callbackAttempted(), "transfer callback not attempted");
+        assertFalse(evilWbnb.callbackSucceeded(), "reentrant route succeeded");
+        assertEq(bytes32(evilWbnb.callbackRevertSelector()), bytes32(FeeRouter.Reentrancy.selector));
+
+        uint256 opsExp = (10 ether * 500) / 10_000;
+        uint256 bountyExp = (10 ether * 300) / 10_000;
+        uint256 communityExp = (10 ether * 200) / 10_000;
+        assertEq(evilWbnb.balanceOf(ops), opsExp);
+        assertEq(evilWbnb.balanceOf(bounty), bountyExp);
+        assertEq(evilWbnb.balanceOf(community), communityExp);
+        assertEq(evilWbnb.balanceOf(address(this)), 10 ether - opsExp - bountyExp - communityExp);
+        assertEq(evilWbnb.balanceOf(address(r)), 0);
+        assertEq(token.totalSupply(), supplyBefore - 1_000e18);
+        assertEq(token.balanceOf(address(r)), 0);
     }
 }

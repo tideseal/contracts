@@ -21,11 +21,31 @@ contract MockNPM {
     mapping(uint256 => uint256) public owed1;
 
     uint256 public collectCalls;
+    uint256 public lastTokenId;
+    address public lastRecipient;
     uint256 public lastAmount0Max;
     uint256 public lastAmount1Max;
 
+    address public callbackTarget;
+    bytes public callbackData;
+    bool public callbackArmed;
+    bool public callbackAttempted;
+    bool public callbackSucceeded;
+    bytes4 public callbackRevertSelector;
+
     function setPosition(uint256 id, address owner_, address t0, address t1, uint24 fee_) external {
         _pos[id] = Pos(owner_, t0, t1, fee_);
+    }
+
+    /// @dev Arms a one-shot callback executed at the end of `collect` (e.g. simulate a malicious
+    ///      NPM/token callback that tries to re-enter FeeVault.collect). Outcome is recorded, not bubbled.
+    function setCollectCallback(address target, bytes calldata data) external {
+        callbackTarget = target;
+        callbackData = data;
+        callbackArmed = true;
+        callbackAttempted = false;
+        callbackSucceeded = false;
+        callbackRevertSelector = bytes4(0);
     }
 
     function setOwed(uint256 id, uint256 a0, uint256 a1) external {
@@ -56,6 +76,8 @@ contract MockNPM {
         require(p.owner == AUTO_OWNER || msg.sender == p.owner, "NOT_OWNER");
 
         collectCalls += 1;
+        lastTokenId = params.tokenId;
+        lastRecipient = params.recipient;
         lastAmount0Max = params.amount0Max;
         lastAmount1Max = params.amount1Max;
 
@@ -69,5 +91,19 @@ contract MockNPM {
 
         if (amount0 > 0) require(IERC20(p.token0).transfer(params.recipient, amount0), "T0");
         if (amount1 > 0) require(IERC20(p.token1).transfer(params.recipient, amount1), "T1");
+
+        if (callbackArmed) {
+            callbackArmed = false;
+            callbackAttempted = true;
+            (bool ok, bytes memory ret) = callbackTarget.call(callbackData);
+            callbackSucceeded = ok;
+            if (!ok && ret.length >= 4) {
+                bytes4 sel;
+                assembly {
+                    sel := mload(add(ret, 32))
+                }
+                callbackRevertSelector = sel;
+            }
+        }
     }
 }

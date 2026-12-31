@@ -114,6 +114,10 @@ contract FounderPoolTest is Test {
         pool.exerciseRedeem{value: cost}(1e18);
 
         vm.prank(founder);
+        vm.expectRevert(FounderPool.ZeroAmount.selector);
+        pool.exerciseRedeem{value: 0}(0);
+
+        vm.prank(founder);
         vm.expectRevert(FounderPool.OverQuota.selector);
         pool.exerciseRedeem{value: cost}(quota + 1);
 
@@ -331,5 +335,112 @@ contract FounderPoolTest is Test {
         vm.prank(alice);
         vm.expectRevert(FounderLock.OnlyFounder.selector);
         lock.claimCommitment();
+    }
+
+    function test_OnProtocolBurnMatchesSpecV14ExampleExactly() public {
+        _warpMonth(12);
+        pool.sync();
+
+        // Twelve monthly floor tranches vest 2,000,000e18 - 8 wei; the 8 wei floor dust stays in K.
+        assertEq(pool.redeemRemaining(), 10_000_000e18);
+        assertEq(pool.commitmentUnvested(), 18_000_000e18 + 8);
+        assertEq(lock.commitmentVested(), 2_000_000e18 - 8);
+        assertEq(token.balanceOf(address(lock)), lock.commitmentVested());
+
+        uint256 t = pool.redeemRemaining();
+        uint256 k = pool.commitmentUnvested();
+        uint256 s = token.totalSupply();
+        uint256 b = 5_000_000e18;
+        token.transfer(engine, b);
+        vm.prank(engine);
+        token.burn(b);
+        vm.prank(engine);
+        pool.onProtocolBurn(b, s);
+
+        uint256 xT = t - pool.redeemRemaining();
+        uint256 xK = k - pool.commitmentUnvested();
+        assertEq(xT, 51_440_329_218_106_995_884_773, "x_T");
+        assertEq(xK, 92_592_592_592_592_592_592_593, "x_K");
+        assertEq(xT + xK, 144_032_921_810_699_588_477_366, "x");
+        assertEq(pool.redeemRemaining(), 9_948_559_670_781_893_004_115_227, "T'");
+        assertEq(pool.commitmentUnvested(), 17_907_407_407_407_407_407_407_415, "K'");
+        assertEq(pool.redeemRemaining() + pool.commitmentUnvested(), 27_855_967_078_189_300_411_522_642, "P'");
+        // Spec prints P' = 27.855.967,078189300411522634 (8 wei lower because the example ignores sync dust).
+        assertApproxEqAbs(pool.redeemRemaining() + pool.commitmentUnvested(), 27_855_967_078_189_300_411_522_634, 8);
+        assertEq(token.totalSupply(), 994_855_967_078_189_300_411_522_634, "S'");
+        assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
+        assertEq(token.balanceOf(address(lock)), lock.commitmentVested(), "FounderLock tokens must be untouched");
+    }
+
+    function test_MonthlyQuotaResetsFromRemainingRedeemAfterHaircut() public {
+        vm.deal(founder, 10 ether);
+
+        // Month 0: founder exercises only 25% of the snapshot cap (under-exercise).
+        uint256 cap0 = T0 / 120;
+        uint256 first = cap0 / 4;
+        uint256 cost0 = (first * STRIKE) / 1e18;
+        vm.prank(founder);
+        pool.exerciseRedeem{value: cost0}(first);
+        assertEq(pool.monthCap(), cap0);
+        assertEq(pool.monthCapMonth(), 0);
+        assertEq(pool.exercisedInMonth(), first);
+        assertEq(pool.redeemRemaining(), T0 - first);
+
+        // Month 1: BP1 haircut reduces T after sync.
+        _warpMonth(1);
+        uint256 s = token.totalSupply();
+        uint256 b = 1_000_000e18;
+        token.transfer(engine, b);
+        vm.prank(engine);
+        token.burn(b);
+        vm.prank(engine);
+        pool.onProtocolBurn(b, s);
+        assertEq(pool.lastVestMonth(), 1);
+        uint256 tAfterHaircut = pool.redeemRemaining();
+        assertLt(tAfterHaircut, T0 - first, "haircut did not reduce T");
+        assertEq(pool.monthCapMonth(), 0, "month-1 cap must not be snapshotted yet");
+
+        // First exercise in month 1 snapshots cap = T_after_haircut / (120 - 1) from the current T.
+        uint256 cap1 = tAfterHaircut / 119;
+        uint256 cost1 = (cap1 * STRIKE) / 1e18;
+        vm.prank(founder);
+        pool.exerciseRedeem{value: cost1}(cap1);
+        assertEq(pool.monthCapMonth(), 1);
+        assertEq(pool.monthCap(), cap1);
+        assertEq(pool.exercisedInMonth(), cap1);
+        assertEq(pool.redeemRemaining(), tAfterHaircut - cap1);
+        assertEq(lock.redeemTotal(), first + cap1);
+
+        // A further exercise in month 1 is rejected; leftover month-0 quota is not carried over.
+        vm.prank(founder);
+        vm.expectRevert(FounderPool.OverQuota.selector);
+        pool.exerciseRedeem{value: 1}(1);
+    }
+
+    function test_OnProtocolBurnRevertsOnInconsistentSupply() public {
+        _warpMonth(1);
+        uint256 s = token.totalSupply();
+
+        // Engine claims a burn that did not happen.
+        vm.prank(engine);
+        vm.expectRevert(FounderPool.BadSupply.selector);
+        pool.onProtocolBurn(1e18, s);
+        assertEq(pool.lastVestMonth(), 0, "sync leaked on BadSupply");
+
+        // Engine burns 1e18 but reports supplyBefore <= P.
+        token.transfer(engine, 1e18);
+        vm.prank(engine);
+        token.burn(1e18);
+        vm.prank(engine);
+        vm.expectRevert(FounderPool.BadSupply.selector);
+        pool.onProtocolBurn(1e18, 1e18);
+        assertEq(pool.lastVestMonth(), 0, "sync leaked on BadSupply");
+
+        // engineBurned >= supplyBefore.
+        vm.prank(engine);
+        vm.expectRevert(FounderPool.BadSupply.selector);
+        pool.onProtocolBurn(s, s);
+        assertEq(pool.redeemRemaining(), T0);
+        assertEq(pool.commitmentUnvested(), K0);
     }
 }
