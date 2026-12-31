@@ -17,8 +17,10 @@ import {IPancakeV3Pool, ISwapRouter, IWETH9} from "../../src/interfaces/IPancake
 
 /// @notice BSC fork integration tests: real Bootstrap -> FeeVault -> FeeRouter -> BurnEngine -> FounderPool
 ///         -> FounderLock against PancakeSwap v3 pool, NPM, and SwapRouter.
-/// @dev Run: RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
-///           forge test --match-path "test/fork/Integration.fork.t.sol" -vv
+/// @dev Run with any archive-capable BSC RPC (bsc-rpc.publicnode.com returned Cloudflare 403 on 31 Dec 2026;
+///      the last recorded fork pass used https://bsc-dataseed.binance.org):
+///      RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-dataseed.binance.org \
+///        forge test --match-path "test/fork/Integration.fork.t.sol" -vv
 contract IntegrationForkTest is Test {
     address internal constant WBNB = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c;
     address internal constant NPM = 0x46A15B0b27311cedF172AB29E4f4766fbE7F4364;
@@ -49,9 +51,10 @@ contract IntegrationForkTest is Test {
 
         address tseaAddr = vm.computeCreateAddress(address(bootstrap), 1);
         bool tokenIsToken0 = tseaAddr < WBNB;
-        // Spec v1.4: FDV $50k target at BNB $458 -> effective $49,808.29.
-        int24 tickLower = tokenIsToken0 ? int24(-160350) : int24(75150);
-        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(160350);
+        // Spec v1.5: FDV $50k target at BNB $458 -> effective $49,808.29; active upper FDV target $10B
+        // (effective $9,994,754,659.87; founder-approved 1 Jan 2027).
+        int24 tickLower = tokenIsToken0 ? int24(-160350) : int24(38250);
+        int24 tickUpper = tokenIsToken0 ? int24(-38250) : int24(160350);
         int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
         uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
 

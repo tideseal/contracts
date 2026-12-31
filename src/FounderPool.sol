@@ -13,8 +13,9 @@ import {IWETH9} from "./interfaces/IPancakeV3.sol";
 ///          inclusive. Cumulative eligibility is linear with carry-forward: 0 for m <= 12,
 ///          `INITIAL_REDEEM * (m - 12) / 48` for months 13..59, and the full `INITIAL_REDEEM` from m >= 60.
 ///          There is no mandatory monthly batch; unused allowance simply carries forward. Exercised tokens
-///          go to FounderLock, which vests each exercise over 60 months after a 12-month cliff. Any Redeem
-///          never exercised can be burned by anyone from month 61 via `burnExpiredRedeem()`.
+///          go to FounderLock, which vests each exercise with a 12-month cliff plus 48 months of linear
+///          vesting (cliff 12 + linear 48 = full 60 months after the exercise). Any Redeem never exercised
+///          can be burned by anyone from month 61 via `burnExpiredRedeem()`.
 ///      - Commitment (K): 36-month cliff, then 60 monthly tranches at months 37..96 (`K / (97 - m)`).
 ///          Vested tranches move to FounderLock via permissionless `sync()`; claimable there from month 37.
 ///      - BP1: BurnEngine calls onProtocolBurn(B, S) after burning B. FounderPool syncs first, then

@@ -11,12 +11,21 @@ contract MockBootstrapPool {
     uint160 public sqrtPriceX96;
     int24 public tick;
     bool public initialized;
+    address public token0;
+    address public token1;
+    uint24 public fee;
 
     function _initialize(uint160 sqrtPriceX96_, int24 tick_) external {
         require(!initialized, "ALREADY_INIT");
         sqrtPriceX96 = sqrtPriceX96_;
         tick = tick_;
         initialized = true;
+    }
+
+    function _setPair(address token0_, address token1_, uint24 fee_) external {
+        token0 = token0_;
+        token1 = token1_;
+        fee = fee_;
     }
 
     function slot0() external view returns (uint160, int24, uint16, uint16, uint16, uint32, bool) {
@@ -102,7 +111,15 @@ contract MockBootstrapNPM {
         uint160 storedSqrtPriceX96 = mispricedPool ? sqrtPriceX96_ - 1 : sqrtPriceX96_;
         sqrtPriceX96 = storedSqrtPriceX96;
         pool._initialize(storedSqrtPriceX96, tick);
+        pool._setPair(token0_, token1_, fee_);
         return address(pool);
+    }
+
+    /// @dev Mirrors PancakeV3Factory.getPool for the single pool this mock creates.
+    function getPool(address tokenA, address tokenB, uint24 fee_) external view returns (address) {
+        if (!initialized || fee_ != fee) return address(0);
+        if ((tokenA == token0 && tokenB == token1) || (tokenA == token1 && tokenB == token0)) return address(pool);
+        return address(0);
     }
 
     function mint(INonfungiblePositionManager.MintParams calldata p)

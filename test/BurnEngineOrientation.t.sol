@@ -65,8 +65,9 @@ contract BurnEngineOrientationTest is Test {
         MockPool pool = new MockPool();
         MockSwapRouter router = new MockSwapRouter(address(wbnb), address(token));
         MockFounderPool founderPool = new MockFounderPool();
-        int24 tickLower = wantToken0 ? int24(-160350) : int24(75150);
-        int24 tickUpper = wantToken0 ? int24(-75150) : int24(160350);
+        // Active spec v1.5 range: token0 -160350..-38250, token1 38250..160350.
+        int24 tickLower = wantToken0 ? int24(-160350) : int24(38250);
+        int24 tickUpper = wantToken0 ? int24(-38250) : int24(160350);
         BurnEngine engine = new BurnEngine(
             address(token),
             address(wbnb),

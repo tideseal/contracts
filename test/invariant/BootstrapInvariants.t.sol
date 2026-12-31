@@ -142,8 +142,10 @@ contract BootstrapHandler is Test {
 
     function _specTicks() internal view returns (int24 expectedTick, int24 tickLower, int24 tickUpper) {
         bool tokenIsToken0 = vm.computeCreateAddress(address(bootstrap), 1) < address(wbnb);
-        if (tokenIsToken0) return (-160350, -160350, -75150);
-        return (160350, 75150, 160350);
+        // Active spec v1.5 range (founder-approved $10B upper FDV target): token0 -160350..-38250,
+        // token1 38250..160350.
+        if (tokenIsToken0) return (-160350, -160350, -38250);
+        return (160350, 38250, 160350);
     }
 
     function _expectedAtBoundary(int24 tickLower, int24 tickUpper) internal view returns (int24) {
@@ -197,8 +199,8 @@ contract BootstrapHandler is Test {
         address who = address(uint160(uint256(keccak256(abi.encode(variant, whoSeed)))));
         if (who == deployer || who == address(0)) who = address(0xBEEF);
         int24 expectedTick = variant % 2 == 0 ? int24(-160350) : int24(160350);
-        int24 tickLower = variant % 2 == 0 ? int24(-160350) : int24(75150);
-        int24 tickUpper = variant % 2 == 0 ? int24(-75150) : int24(160350);
+        int24 tickLower = variant % 2 == 0 ? int24(-160350) : int24(38250);
+        int24 tickUpper = variant % 2 == 0 ? int24(-38250) : int24(160350);
         Bootstrap.DeployConfig memory cfg = _cfg(expectedTick, tickLower, tickUpper);
         vm.prank(who);
         try bootstrap.deploy(cfg) {
@@ -212,7 +214,7 @@ contract BootstrapHandler is Test {
     /// @dev Bad configs from the deployer must revert BadConfig without setting done or deploying.
     function deployInvalidConfig(uint8 kind) external {
         if (bootstrap.done()) return;
-        Bootstrap.DeployConfig memory cfg = _cfg(-160350, -160350, -75150);
+        Bootstrap.DeployConfig memory cfg = _cfg(-160350, -160350, -38250);
         uint8 k = kind % 12;
         if (k == 0) cfg.wbnb = address(0);
         else if (k == 1) cfg.npm = address(0);
@@ -291,8 +293,8 @@ contract BootstrapHandler is Test {
     function attemptRedeploy(uint8 variant) external {
         if (!bootstrap.done()) return;
         int24 expectedTick = variant % 2 == 0 ? int24(-160350) : int24(160350);
-        int24 tickLower = variant % 2 == 0 ? int24(-160350) : int24(75150);
-        int24 tickUpper = variant % 2 == 0 ? int24(-75150) : int24(160350);
+        int24 tickLower = variant % 2 == 0 ? int24(-160350) : int24(38250);
+        int24 tickUpper = variant % 2 == 0 ? int24(-38250) : int24(160350);
         Bootstrap.DeployConfig memory cfg = _cfg(expectedTick, tickLower, tickUpper);
 
         vm.prank(deployer);

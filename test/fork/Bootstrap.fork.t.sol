@@ -11,8 +11,10 @@ import {TickMath} from "../../src/libraries/TickMath.sol";
 import {IPancakeV3Pool, INonfungiblePositionManager} from "../../src/interfaces/IPancakeV3.sol";
 
 /// @notice Fork test of the full one-shot Bootstrap against real PancakeSwap v3 contracts on BNB Chain.
-/// @dev Run: RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
-///           forge test --match-path "test/fork/*" -vv
+/// @dev Run with any archive-capable BSC RPC (bsc-rpc.publicnode.com returned Cloudflare 403 on 31 Dec 2026;
+///      the last recorded fork pass used https://bsc-dataseed.binance.org):
+///      RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-dataseed.binance.org \
+///        forge test --match-path "test/fork/*" -vv
 contract BootstrapForkTest is Test {
     address internal constant WBNB = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c;
     address internal constant NPM = 0x46A15B0b27311cedF172AB29E4f4766fbE7F4364;
@@ -39,12 +41,13 @@ contract BootstrapForkTest is Test {
         address tseaAddr = vm.computeCreateAddress(address(bootstrap), 1);
         bool tokenIsToken0 = tseaAddr < WBNB;
 
-        // Spec v1.4: BNB snapshot $458. Initial FDV $50k -> $0.00005/TSEA; range up to FDV $250M.
-        // Both orientations round FDV down: token0 floors WBNB/TSEA (-160350..-75150), token1 ceils
-        // the inverted price (75150..160350). Effective launch FDV $49,808.29, upper $249,635,084.13,
-        // strike 108,751,725,172 wei per TSEA (effective tick -160350 / 160350).
-        int24 tickLower = tokenIsToken0 ? int24(-160350) : int24(75150);
-        int24 tickUpper = tokenIsToken0 ? int24(-75150) : int24(160350);
+        // Spec v1.5: BNB snapshot $458. Initial FDV $50k -> $0.00005/TSEA; active upper FDV target
+        // $10B (effective $9,994,754,659.87; founder-approved 1 Jan 2027). Both orientations round FDV
+        // down: token0 floors WBNB/TSEA (-160350..-38250), token1 ceils the inverted price
+        // (38250..160350). Effective launch FDV $49,808.29, strike 108,751,725,172 wei per TSEA
+        // (effective tick -160350 / 160350).
+        int24 tickLower = tokenIsToken0 ? int24(-160350) : int24(38250);
+        int24 tickUpper = tokenIsToken0 ? int24(-38250) : int24(160350);
         int24 expectedTick = tokenIsToken0 ? tickLower : tickUpper;
         uint160 sqrtPriceX96 = TickMath.getSqrtRatioAtTick(expectedTick);
         uint256 strike = 108_751_725_172;

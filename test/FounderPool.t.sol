@@ -142,12 +142,12 @@ contract FounderPoolTest is Test {
         assertEq(pool.redeemEligibility(120), T0);
         assertEq(pool.redeemEligibility(type(uint256).max), T0);
 
-        // Monotonic and never above 10M.
+        // Monotonic and never above the 5M Redeem allocation.
         uint256 prev = 0;
         for (uint256 m = 0; m <= 70; m++) {
             uint256 e = pool.redeemEligibility(m);
             assertGe(e, prev, "eligibility decreased");
-            assertLe(e, T0, "eligibility above 10M");
+            assertLe(e, T0, "eligibility above 5M");
             prev = e;
         }
     }

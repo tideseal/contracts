@@ -12,8 +12,10 @@ import {IPancakeV3Pool, ISwapRouter, IWETH9} from "../../src/interfaces/IPancake
 ///      test. This runs 2 chunks (500 slots + 1 slot) to prove the mechanism and measure the
 ///      500-slot gas; the keeper dry-run on the same pool estimates 11,240,932 gas for a 500-slot
 ///      chunk and 359,709,824 gas for all 32 chunks to 16,000.
-///      Run: RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
-///           forge test --match-path "test/fork/OracleGrowth.fork.t.sol" -vv
+///      Run with any archive-capable BSC RPC (bsc-rpc.publicnode.com returned Cloudflare 403 on 31 Dec 2026;
+///      the last recorded fork pass used https://bsc-dataseed.binance.org):
+///      RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-dataseed.binance.org \
+///        forge test --match-path "test/fork/OracleGrowth.fork.t.sol" -vv
 contract OracleGrowthForkTest is Test {
     address internal constant WBNB = 0xbb4CdB9CBd36B01bD1cBaEBF2De08d9173bc095c;
     address internal constant BUSD = 0xe9e7CEA3DedcA5984780Bafc599bD69ADd087D56;

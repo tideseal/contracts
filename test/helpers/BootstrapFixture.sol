@@ -10,7 +10,7 @@ import {MockSwapRouter} from "../mocks/MockSwapRouter.sol";
 import {MockBootstrapNPM} from "../mocks/MockBootstrapNPM.sol";
 
 /// @dev Shared local Bootstrap fixture for unit and invariant tests: mock WBNB, mock NPM+pool,
-///      mock swap router, real Bootstrap + BurnEngineDeployer, and the spec v1.4 config builder.
+///      mock swap router, real Bootstrap + BurnEngineDeployer, and the spec v1.5 config builder.
 ///      Fork tests still deploy the real PancakeSwap v3 contracts (test/fork/*).
 abstract contract BootstrapFixture is Test {
     uint256 internal constant START = 1_000_000;
@@ -91,14 +91,15 @@ abstract contract BootstrapFixture is Test {
         });
     }
 
-    /// @dev Spec v1.4 deployment example (BNB $458): token0 ticks -160350..-75150 with expectedTick
-    ///      at tickLower, token1 ticks 75150..160350 with expectedTick at tickUpper. Which one applies
-    ///      depends on the predicted TSEA address vs WBNB, exactly like the real Bootstrap.
+    /// @dev Spec v1.5 deployment example (BNB $458, founder-approved $10B upper FDV target):
+    ///      token0 ticks -160350..-38250 with expectedTick at tickLower, token1 ticks 38250..160350
+    ///      with expectedTick at tickUpper. Which one applies depends on the predicted TSEA address vs
+    ///      WBNB, exactly like the real Bootstrap.
     function _specCfg() internal view returns (Bootstrap.DeployConfig memory) {
         address predictedTsea = vm.computeCreateAddress(address(bootstrap), 1);
         if (predictedTsea < address(wbnb)) {
-            return _cfgFor(int24(-160350), int24(-160350), int24(-75150));
+            return _cfgFor(int24(-160350), int24(-160350), int24(-38250));
         }
-        return _cfgFor(int24(160350), int24(75150), int24(160350));
+        return _cfgFor(int24(160350), int24(38250), int24(160350));
     }
 }
