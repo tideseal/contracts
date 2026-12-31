@@ -4,7 +4,13 @@
 
 # TIDESEAL Contracts ($TSEA)
 
-> **Status: audit preparation (M1 build complete) — pre-audit, not deployed. No TSEA token exists on mainnet yet.**
+<p>
+  <a href="https://github.com/tideseal/contracts/actions/workflows/ci.yml"><img alt="CI" src="https://img.shields.io/github/actions/workflow/status/tideseal/contracts/ci.yml?branch=main&label=CI"></a>
+  <img alt="status" src="https://img.shields.io/badge/status-pre--launch%20%C2%B7%20Gate%200-orange">
+  <img alt="audit" src="https://img.shields.io/badge/independent%20audit-not%20yet%20done-red">
+</p>
+
+> **Status: Gate 0 — pre-launch, pre-audit, not deployed. No TSEA token exists on mainnet yet.**
 > Nothing in this repository is an offer, a solicitation, or financial advice. Do not send funds to any address claiming to be TIDESEAL before the official deployment record is published here.
 
 Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-supply token with a collect-only LP fee vault, an immutable fee router, a deterministic TWAP buyback-and-burn engine, and a time-locked founder alignment pool.
@@ -34,16 +40,19 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 - Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault. Pancake v3's 68% LP share gives about 0.17% effective LP fee on the 0.25% tier.
 - Deployment: use `script/Deploy.s.sol` (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)); the 23-field config is built from `script/DeployLib.sol` constants, the Factory is checked before broadcast, and the broadcast is three sequential transactions, so use a private/MEV-protected RPC or atomic orchestration. The active upper range is the founder-approved ~$10B FDV target (spec v1.5; `TOKEN0_TICK_UPPER = -38250` in `script/DeployLib.sol`) and can be adjusted with that single constant edit if changed again.
 - Founder schedule (S5-flex): Redeem 5,000,000 is exercisable only by the founder in full months 13..60, capped by cumulative eligibility `floor(5,000,000 × (m - 12) / 48)` for months 13..59 and the full 5,000,000 from month 60; unused allowance carries forward (no mandatory monthly batch). At the example strike, the full 5,000,000 costs **0.54375862586 BNB**. Unexercised Redeem can be burned by anyone from month 61 (`NotExpired` through month 60). Each exercise vests separately in `FounderLock`: cliff 12 months, then linear over 48 months (exercise at m13: first unlock m26, full m73; exercise at m60: first unlock m73, full m120). Commitment 35,000,000 has a 36-month cliff, then 60 monthly tranches at months 37..96 (first tranche m37 = 583,333.333333333333333333; full at m96; claimable from m37).
-- The core contracts have no admin, upgrade path, or proxy. Three separate 2-of-3 Safe multisigs receive the 10% non-burn WBNB share and are published before deployment.
+- The core contracts have no admin, upgrade path, or proxy. Three separate Safe vaults receive the 10% non-burn WBNB share and are published before deployment. Planned Safe design: threshold 2 + **Founder Guard founder-required** on every tx incl. owner changes; founder + minimum 2 independent owners (may expand up to 4); no recovery timelock (founder key loss freezes vaults); Guard contract must be built/audited before Safe creation.
 
 ## Documentation
 
 | Document | What is inside |
 |---|---|
 | [`docs/TOKENOMICS.md`](docs/TOKENOMICS.md) | Allocation, pool and price, fee flow, Tide Engine rules, FounderPool/FounderLock, BP1 worked example |
+| [`docs/ARCHITECTURE.md`](docs/ARCHITECTURE.md) | System diagram, contract map, deployment sequence, fee flow, BurnEngine state machine, S5-flex summary, trust boundaries |
 | [`docs/SECURITY.md`](docs/SECURITY.md) | Permissions table, invariants, external assumptions, known limitations, validation status |
-| [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md) | In/out of scope, threat model, invariants, fork evidence, Gate 0 exit criteria |
-| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Frozen parameters, deterministic Bootstrap deploy script (L-03), chunked oracle runbook, keeper operation, post-deploy verification |
+| [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | Assets/actors, invariants, threat scenarios and mitigations, accepted residual, out-of-scope, open Gate 0 items |
+| [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md) | In/out of scope, invariants, fork evidence, Gate 0 exit criteria |
+| [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Frozen parameters, deterministic Bootstrap deploy script, chunked oracle runbook, keeper operation, post-deploy verification |
+| [`docs/FAQ.md`](docs/FAQ.md) | Plain-language answers on audit/deploy status, tokenomics, fees, founder schedule, BP1, governance, Safe design, contribution |
 
 ## Build and test
 
