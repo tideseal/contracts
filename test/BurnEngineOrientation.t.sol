@@ -161,6 +161,26 @@ contract BurnEngineOrientationTest is Test {
         }
     }
 
+    /// @notice Opposite-edge clamp: raw TWAP above tickUpper (token0) or below tickLower (token1)
+    ///         clamps to the far LP boundary (not the launch boundary) and settles at that price.
+    function test_BothOrientations_ClampOppositeEdges() public {
+        for (uint256 i; i < 2; i++) {
+            bool wantToken0 = i == 0;
+            Fixture memory f = _build(wantToken0);
+            int24 farEdge = wantToken0 ? int24(-38250) : int24(38250);
+            int24 raw = wantToken0 ? int24(887272) : int24(-887272);
+
+            f.pool.setMeanTick(raw, uint32(TWAP_WINDOW));
+            f.router.setPriceWad(_priceWadFor(wantToken0, farEdge));
+
+            vm.warp(START + EPOCH + 600);
+            f.engine.settleEpoch();
+
+            assertGt(f.founderPool.lastBurned(), 0, "opposite-edge clamp settles");
+            assertEq(f.engine.lastTseaTick(), int256(int24(-38250)), "baseline uses far clamped edge");
+        }
+    }
+
     function _assertBreakerAndFall(bool tokenIsToken0) internal {
         Fixture memory f = _build(tokenIsToken0);
 

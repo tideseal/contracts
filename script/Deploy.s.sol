@@ -35,8 +35,8 @@ interface IPeripheryImmutableStateView {
 ///        It is NOT atomic across transactions. Use a private / MEV-protected RPC (or an atomic
 ///        orchestration such as a deployer-controlled bundle) and never reuse the deployer key
 ///        concurrently. If the deployer nonce changes between simulation and broadcast, the first
-///        transaction lands at a different address and the script's predicted-address checks fail
-///        (Bootstrap.deploy reverts with AddressMismatch; no protocol contract is left usable).
+///        transaction lands at a different address; the script's predicted-address checks fail or
+///        the stale helper address call reverts (no protocol contract is left usable).
 ///      - Before ANY broadcast, the script predicts the Bootstrap address from the deployer's current
 ///        nonce, derives TSEA/FeeRouter/FounderPool/FounderLock/FeeVault/BurnEngine addresses, and checks
 ///        Factory.getPool(predictedTSEA, WBNB, 2500) == address(0). A pre-existing pool or code at a
@@ -48,8 +48,10 @@ interface IPeripheryImmutableStateView {
 ///        field is hand-encoded. `DeployLib.validateConfig` checks exact sqrtPriceX96, launch boundary
 ///        tick, TickMath-derived strike, canonical addresses (rejects the SmartRouter) and engine params
 ///        before broadcast. After broadcast, the script re-verifies the full deployed state and logs a
-///        deployment record (JSON + key/value lines, no secrets). `verify(...)` can re-run the
-///        verification read-only against the live deployment later.
+///        deployment record (JSON + key/value lines, no secrets). `verify(...)` re-runs the
+///        verification read-only against the AS-DEPLOYED state; it is valid only before the first
+///        pool swap/settle or founder/lock state change (e.g., immediately after deployment and
+///        after oracle-cardinality growth), not as a permanent live-state check.
 ///
 ///      Required public environment variables (addresses only, no keys):
 ///        TIDESEAL_OPS_VAULT, TIDESEAL_BOUNTY_VAULT, TIDESEAL_COMMUNITY_VAULT, TIDESEAL_FOUNDER
@@ -125,8 +127,8 @@ contract Deploy is Script {
         bootstrap.deploy(cfg);
         vm.stopBroadcast();
 
-        // ---- Post-deployment verification and record (simulation state; verify() for live state) -----
-        _verifyMainnet(bootstrap, cfg);
+        // ---- Post-deployment verification and record (simulation state; verify() for as-deployed state) -----
+        _verifyMainnet(bootstrap, cfg, msg.sender);
         _logRecord(bootstrap, cfg, tokenIsToken0);
     }
 
@@ -153,7 +155,10 @@ contract Deploy is Script {
             tokenIsToken0, engineDeployerAddr, opsVault, bountyVault, communityVault, founder
         );
         DeployLib.validateConfig(cfg, tokenIsToken0);
-        _verifyMainnet(bootstrap, cfg);
+        // 6-arg verify has no independent expected-deployer input; it uses the immutable value recorded
+        // by Bootstrap. For a strict deployer assertion, call the script's run() path or add an overload
+        // that accepts an explicit expected deployer.
+        _verifyMainnet(bootstrap, cfg, bootstrap.deployer());
     }
 
     function _requireCanonicalContracts() internal view {
@@ -179,9 +184,12 @@ contract Deploy is Script {
         ) revert PrecheckFailed("Factory fee tier mismatch");
     }
 
-    function _verifyMainnet(Bootstrap bootstrap, Bootstrap.DeployConfig memory cfg) internal view {
+    function _verifyMainnet(Bootstrap bootstrap, Bootstrap.DeployConfig memory cfg, address expectedDeployer)
+        internal
+        view
+    {
         _requireCanonicalContracts();
-        DeployLib.verifyDeployment(bootstrap, cfg, bootstrap.deployer());
+        DeployLib.verifyDeployment(bootstrap, cfg, expectedDeployer);
         address factoryPool = IPancakeV3FactoryView(DeployLib.PANCAKE_V3_FACTORY)
             .getPool(bootstrap.tsea(), DeployLib.WBNB, DeployLib.POOL_FEE);
         if (factoryPool != bootstrap.pool()) revert DeployLib.VerifyFailed("factory pool");

@@ -503,7 +503,9 @@ library DeployLib {
             (uint160 sqrtPriceX96, int24 tick,,,,,) = IPancakeV3Pool(poolAddr).slot0();
             if (tick != cfg.expectedTick) revert VerifyFailed("pool tick");
             if (sqrtPriceX96 != cfg.sqrtPriceX96) revert VerifyFailed("pool sqrtPriceX96");
-            if (IPancakeV3Pool(poolAddr).liquidity() == 0) revert VerifyFailed("pool liquidity");
+            // Do not require active pool liquidity here: at launch TSEA=token0 sits at tickLower
+            // (active > 0) while TSEA=token1 sits at tickUpper (active pool liquidity == 0 by
+            // Uniswap/Pancake v3 range semantics). The minted LP position liquidity is checked below.
         }
 
         // --- LP NFT / FeeVault -------------------------------------------------------------------

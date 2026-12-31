@@ -14,6 +14,11 @@ contract MockBootstrapPool {
     address public token0;
     address public token1;
     uint24 public fee;
+    uint128 public activeLiquidity;
+
+    function _setActiveLiquidity(uint128 activeLiquidity_) external {
+        activeLiquidity = activeLiquidity_;
+    }
 
     function _initialize(uint160 sqrtPriceX96_, int24 tick_) external {
         require(!initialized, "ALREADY_INIT");
@@ -32,8 +37,8 @@ contract MockBootstrapPool {
         return (sqrtPriceX96, tick, 0, 1, 1, 0, true);
     }
 
-    function liquidity() external pure returns (uint128) {
-        return 1;
+    function liquidity() external view returns (uint128) {
+        return activeLiquidity;
     }
 }
 
@@ -154,6 +159,11 @@ contract MockBootstrapNPM {
             tickUpper: p.tickUpper,
             liquidity: liquidity
         });
+        // Model Uniswap/Pancake v3 active liquidity: [tickLower, tickUpper) is active; at tickUpper
+        // (TSEA=token1 launch) active pool liquidity is zero even though the position is non-empty.
+        int24 currentTick = pool.tick();
+        bool active = currentTick >= p.tickLower && currentTick < p.tickUpper;
+        pool._setActiveLiquidity(active ? liquidity : 0);
     }
 
     function ownerOf(uint256 tokenId) external view returns (address) {

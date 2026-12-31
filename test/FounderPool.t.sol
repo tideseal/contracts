@@ -684,7 +684,7 @@ contract FounderPoolTest is Test {
     }
 
     function test_RedeemVestingExerciseAtMonth60Boundaries() public {
-        // Exercise the full 10,000,000 in month 60 (last exercise month), split across two calls.
+        // Exercise the full 5,000,000 in month 60 (last exercise month), split across two calls.
         _warpMonth(60);
         uint256 half = T0 / 2;
         vm.deal(founder, 10 ether);
@@ -847,7 +847,7 @@ contract FounderPoolTest is Test {
     }
 
     function test_RedeemFullAllocationVestsByMonth120() public {
-        // Exercise the full 10,000,000 across the window: month 13 (1/48), month 36 (23/48), month 60 (24/48).
+        // Exercise the full 5,000,000 across the window: month 13 (1/48), month 36 (23/48), month 60 (24/48).
         uint256 a1 = T0 / 48;
         uint256 a2 = (T0 * 23) / 48;
         uint256 a3 = T0 - a1 - a2;
@@ -872,7 +872,7 @@ contract FounderPoolTest is Test {
         uint256 releasedAt119 = a1 + a2 + (a3 * 47) / 48;
         assertEq(lock.redeemReleased(), releasedAt119);
 
-        // Month 120: full 10,000,000.
+        // Month 120: full 5,000,000.
         _warpMonth(120);
         assertEq(lock.redeemEntitlement(), T0);
         assertEq(lock.claimableRedeem(), T0 - releasedAt119);
