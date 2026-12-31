@@ -42,9 +42,9 @@ interface IBurnEngineDeployer {
 ///         verifies the resulting tick (oracle cardinality is grown separately after deployment:
 ///         PancakeSwap v3 writes every slot upfront, so 16,000 slots cannot fit in one tx);
 ///      3. deploys BurnEngine through the one-shot BurnEngineDeployer (pool now known);
-///      4. mints one single-sided LP position (970,000,000 TSEA) with recipient = the predicted
+///      4. mints one single-sided LP position (960,000,000 TSEA) with recipient = the predicted
 ///         FeeVault address, then deploys FeeVault with the immutable tokenId;
-///      5. transfers 30,000,000 TSEA to FounderPool and burns any dust left here.
+///      5. transfers 40,000,000 TSEA to FounderPool and burns any dust left here.
 ///      Child addresses come from CREATE addresses of this contract (nonces 1..5: TSEA, FeeRouter,
 ///      FounderPool, FounderLock, FeeVault) and the first CREATE of BurnEngineDeployer (nonce 1),
 ///      never CREATE2. After deploy() completes the Bootstrap has no further power; there is no
@@ -79,8 +79,8 @@ contract Bootstrap {
     }
 
     uint24 public constant POOL_FEE = 2500;
-    uint256 public constant LP_AMOUNT = 970_000_000e18;
-    uint256 public constant FOUNDER_POOL_AMOUNT = 30_000_000e18;
+    uint256 public constant LP_AMOUNT = 960_000_000e18;
+    uint256 public constant FOUNDER_POOL_AMOUNT = 40_000_000e18;
 
     address public immutable deployer;
     bool public done;
@@ -226,7 +226,7 @@ contract Bootstrap {
         if (be != predictedBurnEngine) revert AddressMismatch();
         burnEngine = be;
 
-        // single-sided LP position: 970,000,000 TSEA, 0 WBNB, recipient = predicted FeeVault address
+        // single-sided LP position: 960,000,000 TSEA, 0 WBNB, recipient = predicted FeeVault address
         IERC20(address(t)).forceApprove(cfg.npm, LP_AMOUNT);
         uint256 amount0Desired = tokenIsToken0 ? LP_AMOUNT : 0;
         uint256 amount1Desired = tokenIsToken0 ? 0 : LP_AMOUNT;
@@ -257,7 +257,7 @@ contract Bootstrap {
         feeVault = address(fv);
         tokenId = tid;
 
-        // seed FounderPool (30,000,000 TSEA) and burn any dust left in Bootstrap
+        // seed FounderPool (40,000,000 TSEA) and burn any dust left in Bootstrap
         IERC20(address(t)).safeTransfer(predictedFounderPool, FOUNDER_POOL_AMOUNT);
         uint256 dust = IERC20(address(t)).balanceOf(address(this));
         if (dust > 0) IBurnable(address(t)).burn(dust);

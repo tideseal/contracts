@@ -69,14 +69,16 @@ contract BootstrapTest is BootstrapFixture {
         assertGt(engineAddr.code.length, 0);
         assertTrue(engineDeployer.used());
 
-        // Supply: 1B minted, 970M - dust moved into the LP position, 30M seeded to FounderPool, dust burned.
+        // Supply: 1B minted, 960M - dust moved into the LP position, 40M seeded to FounderPool, dust burned.
+        assertEq(bootstrap.LP_AMOUNT(), 960_000_000e18);
+        assertEq(bootstrap.FOUNDER_POOL_AMOUNT(), 40_000_000e18);
         TSEA t = TSEA(tseaAddr);
         assertEq(t.totalSupply(), 1_000_000_000e18 - dust);
         assertEq(t.balanceOf(address(bootstrap)), 0, "Bootstrap holds TSEA dust");
-        assertEq(t.balanceOf(poolAddr), 30_000_000e18);
+        assertEq(t.balanceOf(poolAddr), 40_000_000e18);
         assertEq(t.balanceOf(vaultAddr), 0);
         assertEq(t.balanceOf(lockAddr), 0);
-        assertEq(t.balanceOf(address(npm.pool())), 970_000_000e18 - dust);
+        assertEq(t.balanceOf(address(npm.pool())), 960_000_000e18 - dust);
 
         // FeeVault binds the exact tokenId minted to its predicted address by Bootstrap.
         uint256 tid = bootstrap.tokenId();
@@ -113,9 +115,10 @@ contract BootstrapTest is BootstrapFixture {
         assertEq(fp.burnEngine(), engineAddr);
         assertEq(fp.launchTime(), START);
         assertEq(fp.strikePerTokenWei(), STRIKE);
-        assertEq(fp.redeemRemaining(), 10_000_000e18);
-        assertEq(fp.commitmentUnvested(), 20_000_000e18);
-        assertEq(fp.lastVestMonth(), 0);
+        assertEq(fp.redeemRemaining(), 5_000_000e18);
+        assertEq(fp.commitmentUnvested(), 35_000_000e18);
+        assertEq(fp.lastVestMonth(), 36, "commitment cliff month");
+        assertEq(fp.redeemExercised(), 0);
 
         FounderLock fl = FounderLock(lockAddr);
         assertEq(address(fl.TSEA()), tseaAddr);

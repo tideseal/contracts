@@ -11,7 +11,8 @@ All of these must be true before a mainnet transaction is sent:
 - [ ] Final parameters frozen and the audit commit recorded here; the deployment commit equals the audited commit.
 - [ ] FeeVault ownership verification, full ownership map, and a fork/testnet deployment simulation completed.
 - [ ] Three separate 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault), each with the founder plus two independent signers, addresses published before deployment.
-- [ ] Spec v1.4 policies published: E1 (Redeem vesting 12 + 60 months; Commitment claimable month 36), E2 (founder/contributor pay from OpsVault ≤40%, invoice + co-signer, WBNB/stable not TSEA), E4 (Tide POL via OpsVault starting once OpsVault has ≥0.05 WBNB or at Gate 1, up to 20% of monthly WBNB inflow: half buys TSEA, then that TSEA and the other half are paired into a wide-range TSEA/WBNB LP position held by the OpsVault Safe, monthly disclosure).
+- [ ] Founder-approved allocation and S5-flex schedule published: 4% founder pool = 0.5% Redeem (5,000,000 TSEA) + 3.5% Commitment (35,000,000 TSEA), LP 960,000,000 TSEA (96%), total 1,000,000,000; no voting rights or special class. Redeem: founder-only, fixed strike, months 13..60 with cumulative carry-forward eligibility (0 for m<=12, floor(5,000,000e18*(m-12)/48) for 13..59, full at m>=60), unexercised Redeem burnable by anyone from month 61, per-exercise vesting in FounderLock (cliff 12 + linear 48 months; max horizon month 120). Commitment: 36-month cliff, 60 monthly tranches at months 37..96, claimable from month 37.
+- [ ] Off-chain policies published: E2 (founder/contributor pay from OpsVault ≤40%, invoice + co-signer, WBNB/stable not TSEA; no contract code), E4 (Tide POL via OpsVault starting once OpsVault has ≥0.05 WBNB or at Gate 1, up to 20% of monthly WBNB inflow: half buys TSEA, then that TSEA and the other half are paired into a wide-range TSEA/WBNB LP position held by the OpsVault Safe, monthly disclosure).
 - [ ] Deployer action executed from a hardware wallet on a clean machine, not from Codespaces or this repository.
 - [ ] Oracle growth plan and keeper funded with a small, low-balance hot key (never a Safe signer or the deployer key).
 
@@ -65,6 +66,8 @@ Spec v1.4 deployment example (TSEA = token0, BNB $458 snapshot):
 | `expectedTick` | `-160350` |
 | `sqrtPriceX96` | `26127488260606905400530315` |
 | `strikePerTokenWei` | `108,751,725,172` wei per whole TSEA (from effective launch tick) |
+| Allocation (S5-flex, 4% founder pool) | 960,000,000 LP (96%) / 5,000,000 Redeem (0.5%) / 35,000,000 Commitment (3.5%) |
+| Full Redeem cost at this strike | `5,000,000e18 * 108,751,725,172 / 1e18 = 543,758,625,860,000,000` wei = **0.54375862586 BNB** |
 
 For TSEA = token1 the same inputs produce `tickLower = 75150`, `tickUpper = 160350`, `expectedTick = 160350`, `sqrtPriceX96 = 240248954387660391812425877369667`; strike and effective FDVs are identical. Token1 ticks are ceil-aligned so FDV still rounds down. Whether TSEA is token0 or token1 depends on the Bootstrap CREATE address versus WBNB; simulate the deployment to learn the predicted address first, then generate the config for that ordering. Never derive the strike from the raw target price if the tool reports an effective FDV below target, and regenerate both ticks and strike with the final BNB/USD snapshot at deploy time.
 
@@ -103,9 +106,9 @@ BurnEngine parameters:
    - `FeeRouter`, `FounderPool`, `FounderLock` are deployed at the predicted addresses.
    - The TSEA/WBNB pool is created and initialized at `sqrtPriceX96`; the current tick must equal `expectedTick`.
    - `BurnEngine` is deployed through `BurnEngineDeployer` and must land at the predicted address.
-   - `NPM.mint` mints the 970,000,000 TSEA single-sided LP NFT directly to the predicted `FeeVault` address with the configured range. Bootstrap records the returned `tokenId`; the caller does **not** receive the NFT.
+   - `NPM.mint` mints the 960,000,000 TSEA single-sided LP NFT directly to the predicted `FeeVault` address with the configured range. Bootstrap records the returned `tokenId`; the caller does **not** receive the NFT.
    - `FeeVault` is deployed with the immutable `tokenId`; its constructor verifies `ownerOf(tokenId) == FeeVault`, pair, and fee tier.
-   - 30,000,000 TSEA is sent to `FounderPool` (10,000,000 Redeem + 20,000,000 Commitment).
+   - 40,000,000 TSEA is sent to `FounderPool` (5,000,000 Redeem + 35,000,000 Commitment).
    - Any TSEA dust left in Bootstrap (from single-sided mint rounding) is burned.
    - `TidesealDeployed` is emitted. Bootstrap and `BurnEngineDeployer` are single-use afterward.
 6. Observation cardinality is **not** set inside Bootstrap. Grow it with the keeper right after deployment (next section).
@@ -190,7 +193,8 @@ Rules:
 Publish the full list of addresses, transaction hashes, and predicted-vs-actual checks. At minimum verify:
 
 - [ ] `TSEA.totalSupply()` equals 1,000,000,000 TSEA minus at most a few wei of dust burned by Bootstrap (fork test bound `< 1e6` wei; previous run observed 921 wei dust).
-- [ ] `TSEA.balanceOf(FounderPool)` == 30,000,000 TSEA; `redeemRemaining` == 10,000,000; `commitmentUnvested` == 20,000,000; `month()` == 0; `FounderLock.VEST_MONTHS()` == 60 and `COMMITMENT_LOCK_MONTHS()` == 36.
+- [ ] `TSEA.balanceOf(FounderPool)` == 40,000,000 TSEA; `redeemRemaining` == 5,000,000; `redeemExercised` == 0; `commitmentUnvested` == 35,000,000; `lastVestMonth()` == 36; `month()` == 0. `Bootstrap.LP_AMOUNT()` == 960,000,000e18; `Bootstrap.FOUNDER_POOL_AMOUNT()` == 40,000,000e18; `FounderPool.INITIAL_REDEEM()` == 5,000,000e18; `INITIAL_COMMITMENT()` == 35,000,000e18; `REDEEM_EXERCISE_END()` == 60; `COMMITMENT_CLIFF_MONTHS()` == 36; `COMMITMENT_VEST_END()` == 96. `FounderLock.CLIFF_MONTHS()` == 12, `VEST_MONTHS()` == 48, `COMMITMENT_CLIFF_MONTHS()` == 36, `MAX_REDEEM_TRANCHES()` == 48, `redeemTrancheCount()` == 0.
+- [ ] `TSEA.balanceOf(address(npm.pool()))` / LP position liquidity corresponds to 960,000,000 TSEA minus at most a few wei of single-sided mint dust.
 - [ ] `FeeVault.tokenId()` equals the minted token ID; `NPM.ownerOf(tokenId)` == `FeeVault`.
 - [ ] `FeeVault` is the LP position owner and `NPM.positions(tokenId)` reports the expected TSEA/WBNB pair, fee 2500, tickLower, tickUpper, and liquidity > 0.
 - [ ] Pool `slot0`: `sqrtPriceX96` equals config, current tick equals `expectedTick`, `observationCardinalityNext` >= 1 before growth and 16,000 after the runbook.
@@ -210,13 +214,14 @@ forge test
 RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com forge test --match-path "test/fork/*" -vv
 ```
 
-Latest results on 31 December 2026 (commit `4d93f37`; test/docs-only after `a981508`, `src/` unchanged):
+Latest local results on 31 December 2026 (S5-flex + 4% founder pool commit; supersedes `4d93f37`):
 
-- Unit + invariants: **90 unit test functions + 4 invariant suites (11 invariant functions)** passing without fork env (TSEA 9, FeeVault 14, FeeRouter 9, FounderPool 16, BurnEngine 18, Bootstrap 10, BurnEngineOrientation 2, DeploymentParams 3, Reentrancy 9). `forge test` reports **94 passed, 0 failed, 5 skipped (99 total)**; with `RUN_FORK_TESTS=1`, 99 passed. Invariants now cover FeeRouter conservation, FounderPool/FounderLock solvency/accounting, BurnEngine supply/WBNB/epoch-finality, and Bootstrap one-shot/atomicity/params/no-admin. Explicit D-08 tests add 13 reentrancy tests, 3 junk-NFT/recipient-squat tests, both-orientation tick/strike/FDV and BurnEngine tests, exact `effectiveIn`/`amountInMax`/`OutputMismatch`/`SpentTooMuch` and epoch-boundary tests, Bootstrap one-shot/atomicity tests, and the spec §7.3 BP1 example in Solidity. Each invariant function executes 64 runs × 64 calls (4,096 calls, 0 reverts).
-- Slither 0.11.6 at commit `a981508`: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream and was not run. Slither was not rerun on the test-only `4d93f37` commit.
-- `Bootstrap.fork.t.sol`: 1 passing; deploy gas 9,757,571 on `4d93f37`; predicted addresses, pool tick, LP owner, dust burn (`< 1e6` wei bound), zero-fee collect, and post-deploy `NotDeployer`/`AlreadyDone` verified. Fork configs use the spec v1.4 FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
-- `OracleGrowth.fork.t.sol`: 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.
-- `Integration.fork.t.sol`: 3 passing; real fee flow (140 WBNB swap → 0.238 WBNB LP fees → 90/5/3/2 split), month-1 / epoch-5 settlement with real SwapRouter and Pool, BP1 + FounderLock tranche verified; below-minSpend wait/retry; circuit-breaker skip after a >487-tick rise.
+- Unit + invariants: **122 unit test functions + 4 invariant suites (11 invariant functions)** passing without fork env (TSEA 9, FeeVault 14, FeeRouter 9, FounderPool/FounderLock 44, BurnEngine 18, Bootstrap 11, BurnEngineOrientation 3, DeploymentParams 3, Reentrancy 9, QuoteMath 2). `forge test` reports **126 passed, 0 failed, 5 skipped (131 total)**. `forge fmt --check` is clean. `forge build --sizes` shows every contract under EIP-170 (Bootstrap 20,258; BurnEngine 7,716; BurnEngineDeployer 9,913; FeeRouter 1,919; FeeVault 1,125; FeeVaultDeployer 602; FounderLock 2,848; FounderPool 4,068; TSEA 1,744 bytes runtime). Invariants cover FeeRouter conservation; FounderPool/FounderLock solvency/accounting (S5-flex tranche cap, entitlement bound, Commitment cliff, `lastVestMonth` in [36, 96], redeem buckets ≤ 5M); BurnEngine supply/WBNB/epoch-finality; and Bootstrap one-shot/atomicity/params/no-admin with the 40M FounderPool / 960M LP split. Each invariant function executes 64 runs × 64 calls (4,096 calls, 0 reverts).
+- S5-flex founder tests: `test/FounderPool.t.sol` has 44 tests covering cumulative carry-forward eligibility, `OverQuota`/`WindowClosed`/`NotExpired`, expiry at m61 with Commitment untouched, per-tranche vesting boundaries (m13/m24/m60), same-month merge and 48-tranche cap, Commitment month-by-month sync 37..96, claims from m37, no double claim, and BP1 at m37/m60/m96/after-expiry/empty-pool plus the exact month-37 BP1 example for T = 5,000,000 and K = 35,000,000.
+- Slither 0.11.6 was last run at commit `a981508` (65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder). Aderyn retired upstream and was not run. Slither status for the S5-flex commit is recorded in the evidence note below.
+- `Bootstrap.fork.t.sol` (last full pass on `4d93f37`): 1 passing; deploy gas 9,757,571; predicted addresses, pool tick, LP owner, dust burn (`< 1e6` wei bound), zero-fee collect, and post-deploy `NotDeployer`/`AlreadyDone` verified. Updated for S5-flex: 960M LP, 40M FounderPool (5M Redeem + 35M Commitment), `lastVestMonth == 36`. Fork configs use the FDV $50k parameters (token0 ticks -160350..-75150, token1 75150..160350) and strike 108,751,725,172 wei.
+- `OracleGrowth.fork.t.sol` (last full pass on `4d93f37`): 1 passing; chunks 1 → 501 → 502, first chunk 11,155,617 gas, second 56,349 gas; swap bumps cardinality to 502; observe after 3,600s works.
+- `Integration.fork.t.sol` (last full pass on `4d93f37`): 3 passing; real fee flow (140 WBNB swap → 0.238 WBNB LP fees → 90/5/3/2 split); updated for S5-flex to settle at month 37 / epoch 159 on the real SwapRouter and Pool, verify the first Commitment tranche (35M/60), BP1 split, full vest at month 96 and the founder claim; below-minSpend wait/retry and circuit-breaker skip unchanged. S5-flex rerun is pending at this commit; result is recorded in the follow-up evidence note.
 
 Fork tests are skipped automatically when `RUN_FORK_TESTS` is not set. The fork suite uses real PancakeSwap v3 contracts; do not replace it with mocks when checking deployment behavior. Local unit/invariant tests use test-only mocks (`test/mocks/`) for NPM/pool/router/FounderPool/token callbacks.
 

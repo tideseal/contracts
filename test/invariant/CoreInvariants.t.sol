@@ -158,6 +158,16 @@ contract FounderPoolHandler is Test {
         vm.warp(block.timestamp + (uint256(daysJump) % 45) * 1 days);
     }
 
+    function jumpMonths(uint8 monthsAhead) external {
+        // Forward-only jump into the middle of a later month (1..24 months ahead, capped at month 120),
+        // so the handler can reach expiry (m >= 61) and full Commitment vesting (m >= 96).
+        uint256 m = pool.month();
+        if (m >= pool.MAX_MONTHS()) return;
+        uint256 target = m + 1 + (uint256(monthsAhead) % 24);
+        if (target > pool.MAX_MONTHS()) target = pool.MAX_MONTHS();
+        vm.warp(pool.launchTime() + target * 30 days + 15 days);
+    }
+
     function sync() external {
         pool.sync();
     }
@@ -182,19 +192,15 @@ contract FounderPoolHandler is Test {
 
     function exercise(uint96 amountSeed) external {
         uint256 m = pool.month();
-        if (m >= pool.MAX_MONTHS()) return;
+        // S5-flex: exercises are open in months 13..60 and capped by cumulative carry-forward eligibility.
+        if (m <= pool.REDEEM_CLIFF_MONTHS() || m > pool.REDEEM_EXERCISE_END()) return;
         uint256 t = pool.redeemRemaining();
         if (t == 0) return;
 
-        uint256 remainingCap;
-        if (pool.monthCapMonth() != m) {
-            remainingCap = t / (pool.MAX_MONTHS() - m);
-        } else {
-            uint256 snap = pool.monthCap();
-            uint256 used = pool.exercisedInMonth();
-            if (snap <= used) return;
-            remainingCap = snap - used;
-        }
+        uint256 eligible = pool.redeemEligibility(m);
+        uint256 exercised = pool.redeemExercised();
+        if (eligible <= exercised) return;
+        uint256 remainingCap = eligible - exercised;
         if (remainingCap > t) remainingCap = t;
         if (remainingCap == 0) return;
 
@@ -208,7 +214,7 @@ contract FounderPoolHandler is Test {
     }
 
     function burnExpired() external {
-        if (pool.month() >= pool.MAX_MONTHS()) pool.burnExpiredRedeem();
+        if (pool.month() > pool.REDEEM_EXERCISE_END()) pool.burnExpiredRedeem();
     }
 
     function claim() external {
@@ -233,8 +239,8 @@ contract FounderPoolInvariantTest is Test {
 
     address internal founder;
     address internal engine;
-    uint256 internal constant T0 = 10_000_000e18;
-    uint256 internal constant K0 = 20_000_000e18;
+    uint256 internal constant T0 = 5_000_000e18;
+    uint256 internal constant K0 = 35_000_000e18;
     uint256 internal constant STRIKE = 1e12;
     uint256 internal launch;
     uint256 internal initialSupply;
@@ -285,14 +291,27 @@ contract FounderPoolInvariantTest is Test {
             "FounderLock balance != ledger"
         );
         assertLe(lock.redeemReleased(), lock.redeemTotal(), "redeemReleased > total");
+        assertLe(lock.redeemReleased(), lock.redeemEntitlement(), "redeemReleased > entitlement");
         assertLe(lock.commitmentClaimed(), lock.commitmentVested(), "commitmentClaimed > vested");
         assertLe(lock.redeemTotal(), T0, "redeemTotal > initial");
         assertLe(lock.commitmentVested(), K0, "commitmentVested > initial");
+        assertLe(lock.redeemTrancheCount(), lock.MAX_REDEEM_TRANCHES(), "too many redeem tranches");
+        if (lock.month() <= lock.COMMITMENT_CLIFF_MONTHS()) {
+            assertEq(lock.commitmentClaimed(), 0, "commitment claimed before cliff");
+        }
+        if (pool.month() <= pool.COMMITMENT_CLIFF_MONTHS()) {
+            assertEq(lock.commitmentVested(), 0, "commitment vested before cliff");
+        }
+        if (pool.lastVestMonth() == pool.COMMITMENT_VEST_END()) {
+            assertEq(pool.commitmentUnvested(), 0, "commitment unvested after vest end");
+        }
     }
 
     function invariant_SupplyAndVestingMonotonic() public view {
         assertLe(token.totalSupply(), initialSupply, "supply increased");
-        assertLe(pool.lastVestMonth(), pool.MAX_MONTHS(), "lastVestMonth > 120");
+        assertGe(pool.lastVestMonth(), pool.COMMITMENT_CLIFF_MONTHS(), "lastVestMonth below cliff");
+        assertLe(pool.lastVestMonth(), pool.COMMITMENT_VEST_END(), "lastVestMonth > 96");
+        assertLe(pool.redeemRemaining() + pool.redeemExercised(), T0, "redeem buckets above initial");
         assertLe(lock.commitmentVested() + pool.commitmentUnvested(), K0, "commitment total grew");
     }
 }

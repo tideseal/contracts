@@ -118,7 +118,7 @@ contract IntegrationForkTest is Test {
     }
 
     /// @notice Real fee accrual: swap -> FeeVault.collect() -> FeeRouter split -> BurnEngine reservoir,
-    ///         then settle at month 1 / epoch 5 and verify the buyback + sync + BP1 accounting.
+    ///         then settle at month 37 / epoch 159 and verify the buyback + S5-flex sync + BP1 accounting.
     function test_ForkFeeFlowAndSettleBuyback() public {
         if (!vm.envOr("RUN_FORK_TESTS", false)) {
             vm.skip(true);
@@ -128,7 +128,7 @@ contract IntegrationForkTest is Test {
         uint256 launch = d.founderPool.launchTime();
         uint256 preSupply = d.tsea.totalSupply();
         uint256 prePoolBalance = d.tsea.balanceOf(address(d.founderPool));
-        assertEq(prePoolBalance, 30_000_000e18, "FounderPool starts with 3%");
+        assertEq(prePoolBalance, 40_000_000e18, "FounderPool starts with 4%");
 
         // 140 WBNB -> TSEA generates ~0.238 WBNB of LP fees: 0.25% pool fee * 68% LP share.
         // (Pancake v3 keeps the other 32% as protocol fee, matching the spec's 0.17% effective fee.)
@@ -155,9 +155,10 @@ contract IntegrationForkTest is Test {
         assertEq(engineFee, totalFee - opsFee - bountyFee - communityFee, "engine gets the rest");
         assertGt(engineFee, 0.2 ether, "reservoir above 0.2 WBNB so 25% clears minSpend");
 
-        // Month 1, epoch 5 (35 days after launch), 600s into the 30-minute window.
-        vm.warp(launch + 35 days + 600);
-        assertEq(d.founderPool.month(), 1, "month 1");
+        // Month 37, epoch 159 (1113 days after launch), 600s into the 30-minute window. Month 37 is the
+        // first Commitment vesting month under S5-flex (36-month cliff), so settlement exercises sync + BP1.
+        vm.warp(launch + 159 * 7 days + 600);
+        assertEq(d.founderPool.month(), 37, "month 37");
 
         uint256 reservoirBefore = IERC20(WBNB).balanceOf(address(d.engine));
         vm.recordLogs();
@@ -182,7 +183,7 @@ contract IntegrationForkTest is Test {
                 (int24 meanTick, uint256 spentWbnb, uint256 tseaBurned, uint256 supplyBefore) =
                     abi.decode(logs[i].data, (int24, uint256, uint256, uint256));
                 meanTick;
-                assertEq(logs[i].topics[1], bytes32(uint256(5)), "epoch 5");
+                assertEq(logs[i].topics[1], bytes32(uint256(159)), "epoch 159");
                 assertEq(supplyBefore, preSupply, "supplyBefore captured pre-burn");
                 bought = tseaBurned;
                 spent = spentWbnb;
@@ -210,14 +211,16 @@ contract IntegrationForkTest is Test {
         assertEq(burnEngineBurned, bought, "FounderPool sees the engine burn");
         assertEq(burnSupplyBefore, preSupply, "FounderPool supplyBefore");
 
-        // Sync at month 1 moved the first Commitment tranche (20M / 120) into FounderLock.
-        uint256 tranche = uint256(20_000_000e18) / d.founderPool.MAX_MONTHS();
-        assertEq(d.founderLock.commitmentVested(), tranche, "commitment vested month 1");
+        // S5-flex sync at month 37 moved the first Commitment tranche (35M / 60) into FounderLock.
+        uint256 tranche = uint256(35_000_000e18) / 60;
+        assertEq(tranche, 583_333_333_333_333_333_333_333, "first tranche");
+        assertEq(d.founderPool.lastVestMonth(), 37, "synced through month 37");
+        assertEq(d.founderLock.commitmentVested(), tranche, "commitment vested month 37");
         assertEq(d.tsea.balanceOf(address(d.founderLock)), tranche, "FounderLock holds tranche");
 
         // BP1 math from state after sync, before the FounderPool burn.
-        uint256 t0 = 10_000_000e18;
-        uint256 k0 = 20_000_000e18 - tranche;
+        uint256 t0 = 5_000_000e18;
+        uint256 k0 = 35_000_000e18 - tranche;
         uint256 p0 = t0 + k0;
         uint256 expectedX = (p0 * bought) / (preSupply - p0);
         uint256 expectedXT = (expectedX * t0) / p0;
@@ -234,12 +237,24 @@ contract IntegrationForkTest is Test {
         assertEq(d.tsea.totalSupply(), preSupply - bought - x, "total supply after both burns");
 
         // Engine state and reservoir after real exactOutputSingle swap.
-        assertEq(d.engine.lastFinalizedEpoch(), 5, "epoch finalized");
+        assertEq(d.engine.lastFinalizedEpoch(), 159, "epoch finalized");
         assertTrue(d.engine.lastTwapSet(), "TWAP baseline set");
         assertGt(bought, 0, "bought TSEA");
         assertGt(spent, 0, "spent WBNB");
         assertLe(spent, reservoirBefore * 2500 / 10_000, "spend <= 25% of reservoir");
         assertEq(IERC20(WBNB).balanceOf(address(d.engine)), reservoirBefore - spent, "reservoir decreased by spend");
+
+        // S5-flex tail: all remaining (post-BP1) Commitment vests by month 96 and is claimable by the founder.
+        vm.warp(launch + 96 * 30 days);
+        d.founderPool.sync();
+        uint256 survivingCommitment = 35_000_000e18 - xK;
+        assertEq(d.founderPool.lastVestMonth(), 96, "commitment vest end");
+        assertEq(d.founderPool.commitmentUnvested(), 0, "K fully vested by month 96");
+        assertEq(d.founderLock.commitmentVested(), survivingCommitment, "all remaining K vested");
+        assertEq(d.founderLock.claimableCommitment(), survivingCommitment, "claimable after cliff");
+        vm.prank(d.founderPool.founder());
+        d.founderLock.claimCommitment();
+        assertEq(d.tsea.balanceOf(d.founderPool.founder()), survivingCommitment, "founder received Commitment");
     }
 
     /// @notice Below minSpend is a no-op; after topping up the reservoir, the same epoch settles.

@@ -89,7 +89,7 @@ contract BootstrapForkTest is Test {
         assertLe(1_000_000_000e18 - supplyAfterDeploy, 1e6);
         assertGe(supplyAfterDeploy, 1_000_000_000e18 - 1e6);
         assertEq(t.balanceOf(address(bootstrap)), 0);
-        assertEq(t.balanceOf(bootstrap.founderPool()), 30_000_000e18);
+        assertEq(t.balanceOf(bootstrap.founderPool()), 40_000_000e18);
 
         // contracts wired at the predicted CREATE addresses
         assertEq(bootstrap.feeRouter(), vm.computeCreateAddress(address(bootstrap), 2));
@@ -124,8 +124,9 @@ contract BootstrapForkTest is Test {
 
         // FounderPool initial state
         FounderPool fp = FounderPool(bootstrap.founderPool());
-        assertEq(fp.redeemRemaining(), 10_000_000e18);
-        assertEq(fp.commitmentUnvested(), 20_000_000e18);
+        assertEq(fp.redeemRemaining(), 5_000_000e18);
+        assertEq(fp.commitmentUnvested(), 35_000_000e18);
+        assertEq(fp.lastVestMonth(), 36, "commitment cliff month");
         assertEq(fp.month(), 0);
 
         // permissionless collect with zero fees must not revert and must call FeeRouter.route()

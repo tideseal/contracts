@@ -438,10 +438,10 @@ contract BootstrapInvariantTest is BootstrapFixture {
         assertEq(handler.ghostDustBurned(), handler.ghostExpectedDust(), "burned dust != mint dust");
         assertLe(handler.ghostDustBurned(), 12_345, "dust above fixture bound");
         assertEq(t.balanceOf(address(bootstrap)), 0, "Bootstrap holds TSEA dust");
-        assertEq(t.balanceOf(handler.ghostFounderPool()), 30_000_000e18, "FounderPool seed");
+        assertEq(t.balanceOf(handler.ghostFounderPool()), 40_000_000e18, "FounderPool seed");
         assertEq(t.balanceOf(handler.ghostFeeVault()), 0, "FeeVault holds TSEA");
         assertEq(t.balanceOf(handler.ghostFounderLock()), 0, "FounderLock holds TSEA");
-        assertEq(t.balanceOf(handler.ghostPool()), 970_000_000e18 - handler.ghostDustBurned(), "LP funding");
+        assertEq(t.balanceOf(handler.ghostPool()), 960_000_000e18 - handler.ghostDustBurned(), "LP funding");
 
         // LP NFT is owned by FeeVault; the vault bound the immutable tokenId, NPM, router, and pair.
         uint256 tid = handler.ghostTokenId();
@@ -508,9 +508,10 @@ contract BootstrapInvariantTest is BootstrapFixture {
         assertEq(fp.burnEngine(), handler.ghostBurnEngine(), "pool engine");
         assertEq(fp.launchTime(), START, "pool launchTime");
         assertEq(fp.strikePerTokenWei(), STRIKE, "pool strike");
-        assertEq(fp.redeemRemaining(), 10_000_000e18, "pool redeemRemaining");
-        assertEq(fp.commitmentUnvested(), 20_000_000e18, "pool commitmentUnvested");
-        assertEq(fp.lastVestMonth(), 0, "pool lastVestMonth");
+        assertEq(fp.redeemRemaining(), 5_000_000e18, "pool redeemRemaining");
+        assertEq(fp.commitmentUnvested(), 35_000_000e18, "pool commitmentUnvested");
+        assertEq(fp.lastVestMonth(), 36, "pool lastVestMonth (36-month Commitment cliff)");
+        assertEq(fp.redeemExercised(), 0, "pool redeemExercised");
         assertEq(fp.month(), 0, "pool month");
 
         FounderLock fl = FounderLock(handler.ghostFounderLock());
@@ -519,6 +520,7 @@ contract BootstrapInvariantTest is BootstrapFixture {
         assertEq(fl.pool(), handler.ghostFounderPool(), "lock pool");
         assertEq(fl.launchTime(), START, "lock launchTime");
         assertEq(fl.redeemTotal(), 0, "lock redeemTotal");
+        assertEq(fl.redeemTrancheCount(), 0, "lock redeemTrancheCount");
         assertEq(fl.redeemReleased(), 0, "lock redeemReleased");
         assertEq(fl.commitmentVested(), 0, "lock commitmentVested");
         assertEq(fl.commitmentClaimed(), 0, "lock commitmentClaimed");

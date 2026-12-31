@@ -7,22 +7,40 @@ import {IBurnable, IFeeRouter, IFounderLock} from "./interfaces/ITideseal.sol";
 import {IWETH9} from "./interfaces/IPancakeV3.sol";
 
 /// @title FounderPool
-/// @notice Holds the 3% founder alignment pool: Redeem 10,000,000 (1%) + Commitment 20,000,000 (2%).
-/// @dev - Redeem: founder-only allowlist, paid at the launch price in BNB, 120-month window,
-///          monthly quota = remaining Redeem / remaining months; exercised tokens go to FounderLock.
-///      - Commitment: vests linearly over months 1..120 via permissionless sync(); vested tranches move to
-///          FounderLock. No payment. Transferable only from month 36 (enforced in FounderLock).
+/// @notice Holds the 4% founder alignment pool: Redeem 5,000,000 (0.5%) + Commitment 35,000,000 (3.5%).
+/// @dev S5-flex schedule (founder-approved):
+///      - Redeem (T): founder-only exercise at the fixed launch strike in BNB during full months 13..60
+///          inclusive. Cumulative eligibility is linear with carry-forward: 0 for m <= 12,
+///          `INITIAL_REDEEM * (m - 12) / 48` for months 13..59, and the full `INITIAL_REDEEM` from m >= 60.
+///          There is no mandatory monthly batch; unused allowance simply carries forward. Exercised tokens
+///          go to FounderLock, which vests each exercise over 60 months after a 12-month cliff. Any Redeem
+///          never exercised can be burned by anyone from month 61 via `burnExpiredRedeem()`.
+///      - Commitment (K): 36-month cliff, then 60 monthly tranches at months 37..96 (`K / (97 - m)`).
+///          Vested tranches move to FounderLock via permissionless `sync()`; claimable there from month 37.
 ///      - BP1: BurnEngine calls onProtocolBurn(B, S) after burning B. FounderPool syncs first, then
-///          burns x = P * B / (S - P) from its own balance (P = T + K = unvested/unexercised), split
-///          pro-rata across current T and K. Tokens already moved to FounderLock are never touched.
+///          burns x = P * B / (S - P) from its own balance (P = T + K = unexercised Redeem + unvested
+///          Commitment), split pro-rata across current T and K. Tokens already moved to FounderLock are
+///          never touched.
 ///      Invariant: TSEA.balanceOf(this) == redeemRemaining + commitmentUnvested (+ any accidental donations).
 contract FounderPool {
     using SafeERC20 for IERC20;
 
+    /// @notice Length of a full vesting month and month-cap unit.
     uint256 public constant MONTH = 30 days;
+    /// @notice Cap applied to `month()`; exercise at month 60 fully vests at month 120 under the 60-month lock.
     uint256 public constant MAX_MONTHS = 120;
-    uint256 public constant INITIAL_REDEEM = 10_000_000e18;
-    uint256 public constant INITIAL_COMMITMENT = 20_000_000e18;
+    uint256 public constant INITIAL_REDEEM = 5_000_000e18;
+    uint256 public constant INITIAL_COMMITMENT = 35_000_000e18;
+    /// @notice No Redeem exercise is possible in months 0..12; the first exercise month is 13.
+    uint256 public constant REDEEM_CLIFF_MONTHS = 12;
+    /// @notice Redeem exercises are open for 48 full months (13..60 inclusive).
+    uint256 public constant REDEEM_EXERCISE_MONTHS = 48;
+    /// @notice Final Redeem exercise month (60); from month 61 the window is closed and expiry burns are allowed.
+    uint256 public constant REDEEM_EXERCISE_END = REDEEM_CLIFF_MONTHS + REDEEM_EXERCISE_MONTHS;
+    /// @notice Commitment cliff: nothing vests in months 0..36; the first tranche vests at month 37.
+    uint256 public constant COMMITMENT_CLIFF_MONTHS = 36;
+    /// @notice Final Commitment vesting month (96): 60 monthly tranches at months 37..96, K = 0 from month 96.
+    uint256 public constant COMMITMENT_VEST_END = 96;
 
     IERC20 public immutable TSEA;
     IWETH9 public immutable WBNB;
@@ -33,13 +51,14 @@ contract FounderPool {
     uint256 public immutable launchTime;
     uint256 public immutable strikePerTokenWei;
 
+    /// @notice Unexercised Redeem tokens still held by the pool (T).
     uint256 public redeemRemaining;
+    /// @notice Cumulative Redeem tokens exercised by the founder.
+    uint256 public redeemExercised;
+    /// @notice Unvested Commitment tokens still held by the pool (K).
     uint256 public commitmentUnvested;
+    /// @notice Last Commitment month synced; starts at the cliff (36) and never exceeds COMMITMENT_VEST_END (96).
     uint256 public lastVestMonth;
-
-    uint256 public monthCap;
-    uint256 public monthCapMonth;
-    uint256 public exercisedInMonth;
 
     uint256 private _lock = 1;
 
@@ -103,17 +122,27 @@ contract FounderPool {
 
         redeemRemaining = INITIAL_REDEEM;
         commitmentUnvested = INITIAL_COMMITMENT;
-        monthCapMonth = type(uint256).max; // sentinel: no month snapshotted yet (month 0 must snapshot)
+        lastVestMonth = COMMITMENT_CLIFF_MONTHS;
     }
 
-    /// @notice Full 30-day months since launchTime, capped at 120.
+    /// @notice Full 30-day months since launchTime, capped at MAX_MONTHS (120).
     function month() public view returns (uint256) {
         if (block.timestamp <= launchTime) return 0;
         uint256 m = (block.timestamp - launchTime) / MONTH;
         return m > MAX_MONTHS ? MAX_MONTHS : m;
     }
 
+    /// @notice Cumulative Redeem tokens the founder may have exercised by full month `m` (S5-flex).
+    /// @dev 0 for m <= 12; floor(INITIAL_REDEEM * (m - 12) / 48) for months 13..59; INITIAL_REDEEM for m >= 60.
+    function redeemEligibility(uint256 m) public pure returns (uint256) {
+        if (m <= REDEEM_CLIFF_MONTHS) return 0;
+        if (m >= REDEEM_EXERCISE_END) return INITIAL_REDEEM;
+        return (INITIAL_REDEEM * (m - REDEEM_CLIFF_MONTHS)) / REDEEM_EXERCISE_MONTHS;
+    }
+
     /// @notice Permissionless. Vests matured Commitment tranches into FounderLock and updates K / lastVestMonth.
+    /// @dev Commitment cliff is 36 months; tranches vest at months 37..96 as `K / (97 - m)` and K reaches 0
+    ///      exactly at month 96. Calls after month 96 are no-ops.
     function sync() external nonReentrant {
         _sync();
     }
@@ -121,14 +150,14 @@ contract FounderPool {
     function _sync() internal {
         uint256 m = month();
         uint256 last = lastVestMonth;
-        if (m <= last) return;
-        if (m > MAX_MONTHS) m = MAX_MONTHS;
+        uint256 target = m > COMMITMENT_VEST_END ? COMMITMENT_VEST_END : m;
+        if (target <= last) return;
 
         uint256 k = commitmentUnvested;
         uint256 total;
-        while (last < m) {
+        while (last < target) {
             last += 1;
-            uint256 remainingMonths = MAX_MONTHS - last + 1;
+            uint256 remainingMonths = COMMITMENT_VEST_END - last + 1;
             uint256 tranche = k / remainingMonths;
             if (tranche > 0) {
                 k -= tranche;
@@ -137,7 +166,7 @@ contract FounderPool {
             emit CommitmentVested(last, tranche);
         }
         commitmentUnvested = k;
-        lastVestMonth = m;
+        lastVestMonth = target;
 
         if (total > 0) {
             TSEA.safeTransfer(address(founderLock), total);
@@ -178,29 +207,28 @@ contract FounderPool {
         emit FounderPoolBurn(engineBurned, supplyBefore, x, xT, xK, redeemRemaining, commitmentUnvested);
     }
 
-    /// @notice Founder-only. Exercises (buys) Redeem tokens at the fixed launch price, capped by the
-    ///         dynamic monthly quota: redeemRemaining / (120 - month()).
-    ///         The first exercise of a month snapshots that month's cap; cumulative exercises in the
-    ///         same month cannot exceed it. A new month recomputes the cap from the remaining Redeem.
+    /// @notice Founder-only. Exercises (buys) Redeem tokens at the fixed launch strike in BNB.
+    /// @dev Open in full months 13..60 inclusive: `WindowClosed` for m > 60. Any positive amount before
+    ///      month 13 reverts `OverQuota` because cumulative eligibility is 0 through month 12.
+    ///      Cumulative exercises may never exceed `redeemEligibility(month())` (unused allowance carries
+    ///      forward) or `redeemRemaining` (`OverQuota`). Exercised tokens go to FounderLock, which records
+    ///      a separate vesting tranche at the current month.
     function exerciseRedeem(uint256 amount) external payable nonReentrant {
         if (msg.sender != founder) revert OnlyFounder();
         _sync();
 
         uint256 m = month();
-        if (m >= MAX_MONTHS) revert WindowClosed();
+        if (m > REDEEM_EXERCISE_END) revert WindowClosed();
         if (amount == 0) revert ZeroAmount();
+        if (amount > redeemRemaining) revert OverQuota();
 
-        if (monthCapMonth != m) {
-            monthCap = redeemRemaining / (MAX_MONTHS - m);
-            monthCapMonth = m;
-            exercisedInMonth = 0;
-        }
-        if (amount > redeemRemaining || exercisedInMonth + amount > monthCap) revert OverQuota();
+        uint256 newExercised = redeemExercised + amount;
+        if (newExercised > redeemEligibility(m)) revert OverQuota();
 
         uint256 cost = (amount * strikePerTokenWei) / 1e18;
         if (msg.value != cost) revert BadValue();
 
-        exercisedInMonth += amount;
+        redeemExercised = newExercised;
         redeemRemaining -= amount;
 
         if (cost > 0) {
@@ -215,10 +243,12 @@ contract FounderPool {
         emit RedeemExercised(msg.sender, amount, cost, m, redeemRemaining);
     }
 
-    /// @notice Permissionless. At month >= 120, vests everything and burns any Redeem tokens that were never exercised.
+    /// @notice Permissionless. From month 61 onward, burns any Redeem tokens that were never exercised.
+    /// @dev Reverts `NotExpired` while month() <= 60, so the founder keeps the full month 60 to exercise.
+    ///      Only Redeem is burned; Commitment stays under its own cliff/vesting schedule.
     function burnExpiredRedeem() external nonReentrant {
         _sync();
-        if (month() < MAX_MONTHS) revert NotExpired();
+        if (month() <= REDEEM_EXERCISE_END) revert NotExpired();
 
         uint256 amount = redeemRemaining;
         if (amount == 0) return;

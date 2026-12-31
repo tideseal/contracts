@@ -15,6 +15,8 @@ interface IFounderPool {
 }
 
 interface IFounderLock {
+    /// @dev Called after Redeem tokens arrive; FounderLock records the tranche at its own `month()`.
     function notifyRedeem(uint256 amount) external;
+    /// @dev Called after vested Commitment tokens arrive.
     function notifyCommitment(uint256 amount) external;
 }

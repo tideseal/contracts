@@ -257,13 +257,13 @@ contract BurnEngine {
             if (s <= type(uint128).max) {
                 return Math.mulDiv(s * s, baseAmount, uint256(1) << 192);
             }
-            uint256 ratioX128 = Math.mulDiv(s, s, uint256(1) << 64);
-            return Math.mulDiv(ratioX128, baseAmount, uint256(1) << 128);
+            uint256 ratioX128Out = Math.mulDiv(s, s, uint256(1) << 64);
+            return Math.mulDiv(ratioX128Out, baseAmount, uint256(1) << 128);
         }
         if (s <= type(uint128).max) {
             return Math.mulDiv(baseAmount, uint256(1) << 192, s * s);
         }
-        uint256 ratioX128 = Math.mulDiv(s, s, uint256(1) << 64);
-        return Math.mulDiv(baseAmount, uint256(1) << 128, ratioX128);
+        uint256 ratioX128In = Math.mulDiv(s, s, uint256(1) << 64);
+        return Math.mulDiv(baseAmount, uint256(1) << 128, ratioX128In);
     }
 }

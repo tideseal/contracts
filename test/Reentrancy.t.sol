@@ -170,8 +170,8 @@ contract FounderPoolCallbackReentrancyTest is Test {
     address internal founder;
     address internal engine;
 
-    uint256 internal constant T0 = 10_000_000e18;
-    uint256 internal constant K0 = 20_000_000e18;
+    uint256 internal constant T0 = 5_000_000e18;
+    uint256 internal constant K0 = 35_000_000e18;
     uint256 internal constant MONTH = 30 days;
     uint256 internal constant STRIKE = 1e12;
     uint256 internal launch;
@@ -193,8 +193,8 @@ contract FounderPoolCallbackReentrancyTest is Test {
         );
         token.transfer(address(pool), T0 + K0);
 
-        // Month 1: _sync() vests the first Commitment tranche and calls notifyCommitment while locked.
-        vm.warp(launch + MONTH);
+        // Month 37: _sync() vests the first Commitment tranche (K / 60) and calls notifyCommitment while locked.
+        vm.warp(launch + 37 * MONTH);
         uint256 amount = T0 / 120;
         uint256 cost = (amount * STRIKE) / 1e18;
         vm.deal(founder, cost);
@@ -206,17 +206,15 @@ contract FounderPoolCallbackReentrancyTest is Test {
         assertTrue(callee.callbackAttempted(), "callback not attempted");
         assertFalse(callee.callbackSucceeded(), "reentrant exerciseRedeem succeeded");
         assertEq(bytes32(callee.callbackRevertSelector()), bytes32(FounderPool.Reentrancy.selector));
-        uint256 tranche = K0 / 120;
+        uint256 tranche = K0 / 60;
         assertEq(callee.notifyCommitmentCalls(), 1);
         assertEq(callee.lastNotifyCommitment(), tranche);
         assertEq(callee.notifyRedeemCalls(), 1);
         assertEq(callee.lastNotifyRedeem(), amount);
-        assertEq(pool.lastVestMonth(), 1);
+        assertEq(pool.lastVestMonth(), 37);
         assertEq(pool.commitmentUnvested(), K0 - tranche);
         assertEq(pool.redeemRemaining(), T0 - amount);
-        assertEq(pool.exercisedInMonth(), amount);
-        assertEq(pool.monthCapMonth(), 1);
-        assertEq(pool.monthCap(), T0 / 119);
+        assertEq(pool.redeemExercised(), amount);
         assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
         assertEq(token.balanceOf(address(callee)), tranche + amount);
         assertEq(wbnb.balanceOf(address(router)), cost);
@@ -230,7 +228,9 @@ contract FounderPoolCallbackReentrancyTest is Test {
         );
         token.transfer(address(pool), T0 + K0);
 
-        // Month 0: no vesting tranche, so the first lock callback is notifyRedeem after the token transfer.
+        // Month 13: before the 36-month Commitment cliff, so the first lock callback is notifyRedeem
+        // after the token transfer.
+        vm.warp(launch + 13 * MONTH);
         uint256 amount = T0 / 120;
         uint256 cost = (amount * STRIKE) / 1e18;
         vm.deal(founder, cost);
@@ -242,13 +242,13 @@ contract FounderPoolCallbackReentrancyTest is Test {
         assertTrue(callee.callbackAttempted(), "callback not attempted");
         assertFalse(callee.callbackSucceeded(), "reentrant exerciseRedeem succeeded");
         assertEq(bytes32(callee.callbackRevertSelector()), bytes32(FounderPool.Reentrancy.selector));
-        assertEq(callee.notifyCommitmentCalls(), 0, "month 0 must not vest");
+        assertEq(callee.notifyCommitmentCalls(), 0, "month 13 is before the Commitment cliff");
         assertEq(callee.notifyRedeemCalls(), 1);
         assertEq(callee.lastNotifyRedeem(), amount);
+        assertEq(pool.lastVestMonth(), 36, "cliff month unchanged");
+        assertEq(pool.commitmentUnvested(), K0);
         assertEq(pool.redeemRemaining(), T0 - amount);
-        assertEq(pool.exercisedInMonth(), amount);
-        assertEq(pool.monthCapMonth(), 0);
-        assertEq(pool.monthCap(), T0 / 120);
+        assertEq(pool.redeemExercised(), amount);
         assertEq(token.balanceOf(address(callee)), amount);
         assertEq(token.balanceOf(address(pool)), T0 - amount + K0);
         assertEq(wbnb.balanceOf(address(router)), cost);
@@ -268,6 +268,7 @@ contract FounderPoolCallbackReentrancyTest is Test {
         assertEq(address(lock), predictedLock);
         token.transfer(address(pool), T0 + K0);
 
+        vm.warp(launch + 13 * MONTH);
         uint256 amount = T0 / 120;
         uint256 cost = (amount * STRIKE) / 1e18;
         vm.deal(founder, cost);
@@ -284,10 +285,10 @@ contract FounderPoolCallbackReentrancyTest is Test {
         assertEq(wbnb.balanceOf(address(evilRouter)), cost);
         assertEq(lock.redeemTotal(), amount);
         assertEq(lock.redeemReleased(), 0);
+        assertEq(lock.claimableRedeem(), 0, "month-13 exercise starts its own 12-month cliff");
         assertEq(token.balanceOf(address(lock)), amount);
         assertEq(pool.redeemRemaining(), T0 - amount);
-        assertEq(pool.exercisedInMonth(), amount);
-        assertEq(pool.monthCapMonth(), 0);
+        assertEq(pool.redeemExercised(), amount);
         assertEq(token.balanceOf(address(pool)), pool.redeemRemaining() + pool.commitmentUnvested());
     }
 
@@ -298,8 +299,8 @@ contract FounderPoolCallbackReentrancyTest is Test {
         );
         token.transfer(address(pool), T0 + K0);
 
-        // Month 1: onProtocolBurn syncs first, calling notifyCommitment on the lock mock while locked.
-        vm.warp(launch + MONTH);
+        // Month 37: onProtocolBurn syncs first, calling notifyCommitment on the lock mock while locked.
+        vm.warp(launch + 37 * MONTH);
         uint256 s = token.totalSupply();
         uint256 b = 1_000_000e18;
         token.transfer(engine, b);
@@ -315,9 +316,9 @@ contract FounderPoolCallbackReentrancyTest is Test {
         assertEq(bytes32(callee.callbackRevertSelector()), bytes32(FounderPool.Reentrancy.selector));
         assertEq(callee.notifyCommitmentCalls(), 1);
         assertEq(callee.onProtocolBurnCalls(), 0, "lock mock must not receive onProtocolBurn");
-        assertEq(pool.lastVestMonth(), 1);
+        assertEq(pool.lastVestMonth(), 37);
 
-        uint256 tranche = K0 / 120;
+        uint256 tranche = K0 / 60;
         uint256 t = T0;
         uint256 k = K0 - tranche;
         uint256 p = t + k;
@@ -386,7 +387,7 @@ contract FounderLockCallbackReentrancyTest is Test {
         FounderLock lock = new FounderLock(address(token), founder, address(poolMock), launch);
         token.transfer(address(lock), amount);
         poolMock.forwardNotifyCommitment(address(lock), amount);
-        vm.warp(launch + 36 * MONTH);
+        vm.warp(launch + 37 * MONTH);
 
         // Malicious pool re-enters claimCommitment from sync(), which FounderLock calls while locked.
         poolMock.arm(address(lock), abi.encodeCall(FounderLock.claimCommitment, ()), founder);
@@ -413,7 +414,7 @@ contract FounderLockCallbackReentrancyTest is Test {
         FounderLock lock = new FounderLock(address(evilTsea), founder, address(poolMock), launch);
         evilTsea.mint(address(lock), amount);
         poolMock.forwardNotifyCommitment(address(lock), amount);
-        vm.warp(launch + 36 * MONTH);
+        vm.warp(launch + 37 * MONTH);
 
         // The pool.sync() call in claimCommitment succeeds (unarmed); the payout transfer then triggers
         // the malicious token callback into claimCommitment while the lock is still held.

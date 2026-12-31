@@ -14,15 +14,15 @@
 | Powers | Fixed supply; holders can only burn their own tokens via `burn(uint256)`. The token contract exposes no owner, mint, pause, blacklist, tax, or proxy functions. |
 | License | MIT, except `src/libraries/TickMath.sol` (GPL-2.0-or-later, ported from Uniswap v3-core) |
 
-There is no presale and no public sale. The only non-liquidity allocation is the 3% FounderPool described below (spec v1.4: 97% LP / 1% Redeem / 2% Commitment).
+There is no presale and no public sale. The only non-liquidity allocation is the 4% FounderPool described below (founder-approved allocation and S5-flex schedule of 31 December 2026: 96% LP / 0.5% Redeem / 3.5% Commitment). FounderPool and FounderLock tokens are ordinary TSEA: there is no voting right, no special share class, and no separate token.
 
 ## Allocation
 
 | Bucket | TSEA | Share | Where it sits |
 |---|---:|---:|---|
-| Launch liquidity | 970,000,000 | 97% | Single-sided PancakeSwap v3 TSEA/WBNB LP NFT held by `FeeVault` |
-| Redeem | 10,000,000 | 1% | `FounderPool`, founder-only exercise at a fixed strike |
-| Commitment | 20,000,000 | 2% | `FounderPool`, vests monthly into `FounderLock` |
+| Launch liquidity | 960,000,000 | 96% | Single-sided PancakeSwap v3 TSEA/WBNB LP NFT held by `FeeVault` |
+| Redeem | 5,000,000 | 0.5% | `FounderPool`, founder-only exercise at a fixed strike in months 13..60; per-exercise vesting in `FounderLock` |
+| Commitment | 35,000,000 | 3.5% | `FounderPool`, 36-month cliff then 60 monthly tranches (months 37..96) into `FounderLock` |
 | **Total** | **1,000,000,000** | **100%** | |
 
 `FeeVault` has no function to transfer, approve, decrease, or increase the LP position. `collect()` only forwards trading fees to `FeeRouter` and calls `route()`.
@@ -94,27 +94,39 @@ There is no LP top-up in v1 and no arbitrary call path. The three vaults are mea
 
 The holdback in step 7 means the WBNB actually used is slightly below the 25% ceiling: roughly `reservoir × 25% × 99.75% × 98.5%` when the 25% rule and not the 2 WBNB cap binds. This was added after a BSC fork run showed that quoting the full post-fee amount for `exactOutputSingle` made the real pool demand slightly more WBNB than `spend` because of price impact.
 
-## FounderPool and FounderLock
+## FounderPool and FounderLock (S5-flex)
 
-`FounderPool` holds 30,000,000 TSEA and tracks `redeemRemaining` (T) and `commitmentUnvested` (K). Its TSEA balance must equal `T + K` (donations aside).
+`FounderPool` holds 40,000,000 TSEA (4% of supply) and tracks `redeemRemaining` (T), `redeemExercised`, and `commitmentUnvested` (K). Its TSEA balance must equal `T + K` (donations aside). Both buckets are plain TSEA with no voting rights or special class; the only restrictions are in these two contracts.
 
-### Redeem (10,000,000 TSEA)
+### Redeem (5,000,000 TSEA): months 13..60, cumulative carry-forward
 
-- Only the `founder` address can call `exerciseRedeem(amount)` with `msg.value = amount * strikePerTokenWei / 1e18`. The strike is fixed at deployment.
-- At full 30-day month `m = min(floor((now - launchTime) / 30 days), 120)`, the first exercise in a month snapshots `monthCap = T / (120 - m)`. Further exercises in the same month share that snapshot through `exercisedInMonth`, so total exercises in one month cannot exceed `monthCap`.
-- The window closes at `m = 120`. Anyone can then call `burnExpiredRedeem()` to burn any Redeem tokens never exercised.
-- BNB paid is wrapped to WBNB, sent to `FeeRouter`, and routed (90% reservoir, 5% ops, 3% bounty, 2% community). Exercised TSEA goes to `FounderLock`.
+- Only the `founder` address can call `exerciseRedeem(amount)` with `msg.value = amount * strikePerTokenWei / 1e18` (floored; exact value required or `BadValue`). The strike is fixed at deployment.
+- `m = min(floor((now - launchTime) / 30 days), 120)` is the full 30-day month since launch.
+- **Exercise window:** full months 13..60 inclusive. From month 61 (`m > 60`) `exerciseRedeem` reverts `WindowClosed`. In months 0..12 any positive exercise reverts `OverQuota` because cumulative eligibility is 0 through month 12.
+- **Cumulative eligibility** (`redeemEligibility(m)`):
+  - `0` for `m <= 12`;
+  - `floor(5,000,000e18 * (m - 12) / 48)` for months 13..59 (1/48 of 5,000,000 = 104,166.666666666666666666 TSEA per month added to a cumulative line);
+  - `5,000,000e18` for `m >= 60`.
+- **Carry-forward:** there is no mandatory monthly batch and no monthly cap snapshot. Unused allowance simply carries forward, so `redeemExercised + amount <= redeemEligibility(m)` and `amount <= redeemRemaining`, else `OverQuota`. The founder can skip months and later exercise the accumulated allowance: up to 12/48 = 1,250,000 TSEA at month 24, 24/48 = 2,500,000 at month 36, 47/48 at month 59, and the full 5,000,000 at month 60.
+- **Cost:** at the $458 deployment strike (`108,751,725,172` wei per TSEA), exercising the full 5,000,000 Redeem costs `5,000,000e18 * 108,751,725,172 / 1e18 = 543,758,625,860,000,000` wei = **0.54375862586 BNB**.
+- **Expiry:** `burnExpiredRedeem()` is permissionless and calls `sync()` first. It requires `month() > 60` (month 61 or later; `NotExpired` while `m <= 60`, so month 60 is never auto-burned and remains fully usable by the founder). It burns all `redeemRemaining`, sets it to zero, and emits `ExpiredRedeemBurned`. It never burns Commitment. If the founder never exercises, the whole 5,000,000 Redeem becomes burnable from month 61; if the founder exercises everything by month 60, nothing remains to burn.
+- BNB paid is wrapped to WBNB, sent to `FeeRouter`, and routed (90% reservoir, 5% ops, 3% bounty, 2% community). Exercised TSEA goes to `FounderLock`, which records a tranche at that month.
 
-### Commitment (20,000,000 TSEA)
+### Commitment (35,000,000 TSEA): 36-month cliff, tranches 37..96 (S5)
 
-- `sync()` is permissionless and idempotent. For each matured month `m` from `lastVestMonth + 1` to `m(now)`, the tranche `K / (121 - m)` moves to `FounderLock` and `commitmentUnvested` decreases. Month 1 moves `20,000,000 / 120 = 166,666.666666666666666666` TSEA.
+- Nothing vests through month 36: `lastVestMonth` starts at 36 and `claimableCommitment()` is zero through month 36.
+- `sync()` is permissionless and idempotent. For each matured month `j` from `lastVestMonth + 1` to `target = min(m, 96)`, the tranche `K / (97 - j)` (K = unvested before that month) moves to `FounderLock` and `commitmentUnvested` decreases. Month 37 moves the first tranche `35,000,000 / 60 = 583,333.333333333333333333` TSEA, leaving `34,416,666.666666666666666667` unvested; by month 60, 24 tranches have moved `13,999,999.999999999999999992` TSEA (14,000,000 less 8 wei of floor dust). The final tranche at month 96 takes all remaining K, so `commitmentUnvested == 0` after the month-96 sync and `lastVestMonth` stops at 96. Later syncs are no-ops.
+- If a BP1 haircut reduces K during vesting, later tranches are computed from the reduced K, so the sum of tranches equals the Commitment that survived BP1.
 - `sync()` runs at the start of `onProtocolBurn`, `exerciseRedeem`, `burnExpiredRedeem`, and `FounderLock.claimCommitment`.
 
 ### FounderLock
 
-- Redeem vesting is anchored to launch, not to exercise date: `V(m) = 0` for `m <= 12`; `(m - 12) / 60` for months 13..72; `100%` from month 72 (spec v1.4 E1: cliff 12 + linear 60 months). Only the founder can claim, and only for tokens already exercised into the lock.
-- Commitment is claimable only from month 36 onward (spec v1.4 E1; previously 24). `claimCommitment()` calls `FounderPool.sync()` first and then pays the founder.
-- Only `FounderPool` can call `notifyRedeem` / `notifyCommitment`.
+- **Redeem per-exercise tranches:** every `notifyRedeem(amount)` from `FounderPool` records a `(amount, e)` tranche at the lock's current `month()` `e` (capped at 120). Multiple exercises in the same month merge into one tranche entry. Distinct tranches are bounded by `MAX_REDEEM_TRANCHES = 48` (one per exercise month 13..60); a 49th distinct month reverts `TooManyTranches`.
+- For each tranche, elapsed months are `k = month() - e` (0 if negative; `month()` is capped at 120) and the unlock numerator is `V(k) = 0` for `k <= 12`, `k - 12` for `k = 13..59`, and `48` (100%) for `k >= 60`. Entitlement is the sum over tranches of `floor(amount * V(k) / 48)`; `claimableRedeem = redeemEntitlement - redeemReleased`.
+- **Redeem vesting boundaries:** cliff 12 months + linear 48 months from each exercise month. Exercise at month 13: zero through month 25, first non-zero at month 26 (`k = 13`, 1/48), full at month 73 (`k = 60`). Exercise at month 60: zero through month 72, first non-zero at month 73, full at month 120. The maximum horizon is therefore month 120 (exercise in the last month 60), which is why `MAX_MONTHS` stays 120.
+- Only the founder can claim Redeem, and only for tokens already exercised into the lock.
+- **Commitment:** `claimableCommitment()` is zero while `month() <= 36`; from month 37 it returns `commitmentVested - commitmentClaimed`. The first claimable month is 37 (matching the first pool tranche), and everything vested is claimable through month 96. `claimCommitment()` calls `FounderPool.sync()` first and then pays the founder.
+- Only `FounderPool` can call `notifyRedeem` / `notifyCommitment`; only the founder can call `claimRedeem` / `claimCommitment`.
 
 ### BP1: pro-rata founder burn
 
@@ -128,17 +140,19 @@ xK = x - xT
 
 `S` is `totalSupply()` before the engine burn, `P = T + K` after `sync()`. `x` is burned from the FounderPool balance and split pro-rata between Redeem and Commitment. Tokens already in `FounderLock` are never touched. A voluntary `TSEA.burn` by any holder does not trigger BP1.
 
-The "3%" founder share (1% Redeem + 2% Commitment) is therefore an initial ceiling, not a fixed percentage forever. At each engine buyback BP1 preserves the pool ratio `P / S`; everything else moves it. Commitment vesting and Redeem exercises move tokens out of the FounderPool into `FounderLock` (`P` falls while `S` is unchanged), so the pool ratio falls. TSEA-side fee burns and voluntary burns shrink `S` without changing `P`, so the pool ratio rises. An engine buyback burns `B` from the market and `x` from the pool in the same settlement, leaving `P / S` where BP1 set it; tokens already in `FounderLock` are never haircuted, so their share of supply rises as supply shrinks. The 3% ceiling is not re-imposed between events. Once Redeem or Commitment tokens reach `FounderLock`, they are outside `P` and immune to later BP1 haircuts.
+The "4%" founder share (0.5% Redeem + 3.5% Commitment = 40,000,000 TSEA) is therefore an initial ceiling, not a fixed percentage forever. At each engine buyback BP1 preserves the pool ratio `P / S`; everything else moves it. Commitment vesting and Redeem exercises move tokens out of the FounderPool into `FounderLock` (`P` falls while `S` is unchanged), so the pool ratio falls. TSEA-side fee burns and voluntary burns shrink `S` without changing `P`, so the pool ratio rises. An engine buyback burns `B` from the market and `x` from the pool in the same settlement, leaving `P / S` where BP1 set it; tokens already in `FounderLock` are never haircuted, so their share of supply rises as supply shrinks. The 4% ceiling is not re-imposed between events. Once Redeem or Commitment tokens reach `FounderLock`, they are outside `P` and immune to later BP1 haircuts. `burnExpiredRedeem()` reduces T (and `P`) without changing S, which also lowers `P / S`.
 
-Example (v1.4 allocation, month 12, no exercise; exact wei math): `S = 1,000,000,000`, `P = 28,000,000` (`T = 10,000,000`, `K = 18,000,000` after 12 monthly Commitment tranches), `B = 5,000,000`:
+Example (S5-flex, month 37, no exercise; exact wei math): `S = 1,000,000,000`, `P = 39,416,666.666666666666666667` (`T = 5,000,000`; `K = 34,416,666.666666666666666667` after the first Commitment tranche of `583,333.333333333333333333` at month 37), `B = 5,000,000`:
 
 | Result | TSEA |
 |---|---:|
-| `x` | 144,032.921810699588477366 |
-| `xT` | 51,440.329218106995884773 |
-| `xK` | 92,592.592592592592592593 |
-| Pool after (`P - x`) | 27,855,967.078189300411522634 |
-| Supply after (`S - B - x`) | 994,855,967.078189300411522634 |
+| `x` | 205,170.469332870651513837 |
+| `xT` | 26,025.852346664353257569 |
+| `xK` | 179,144.616986206298256268 |
+| Pool after (`P - x`) | 39,211,496.197333796015152830 |
+| Supply after (`S - B - x`) | 994,794,829.530667129348486163 |
+
+This exact example is asserted in `test_OnProtocolBurnS5FlexExampleExactly`. After month 96, K is zero and BP1 applies only to any Redeem still held by `FounderPool`; after an expiry burn only unvested K remains in `P`, so BP1 applies only to K; if `P == 0` the call is a no-op.
 
 ## Ops, bounty, and community vaults
 
