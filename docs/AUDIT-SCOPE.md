@@ -110,12 +110,12 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 
 | Layer | Command | Current result |
 |---|---|---|
-| Unit + invariant tests | `forge test` | 54 passing (52 unit test functions + 2 invariant suites / 4 invariants; fork tests skipped without env) |
+| Unit + invariant tests | `forge test` | 55 passing (52 unit test functions + 3 invariant suites / 7 invariants; fork tests skipped without env) |
 | Format | `forge fmt --check` | Clean |
 | BSC fork tests | `RUN_FORK_TESTS=1 BSC_RPC_URL=<BSC RPC> forge test --match-path "test/fork/*" -vv` | 5 passing (Bootstrap, oracle growth, 3 integration) |
 | Keeper dry-run | `tideseal-keeper --pool <pool> grow-oracle --target-cardinality 16000 --dry-run` | 500-slot chunk: 11,240,932 gas estimate; 32 chunks: 359,709,824 |
 | Static analysis | Slither 0.11.6 | Complete: 65 results / 14 detector classes, no Critical/High; triaged in HQ audit folder. Aderyn retired upstream (binaries withdrawn 13 Nov 2026) and was not run |
-| Invariants/fuzz | `test/invariant/CoreInvariants.t.sol` | FeeRouter conservation + FounderPool/FounderLock invariants: 64 runs × 4,096 calls, 0 reverts. Partial: no BurnEngine/Bootstrap handler yet |
+| Invariants/fuzz | `test/invariant/*.t.sol` | FeeRouter + FounderPool/FounderLock + BurnEngine invariants (3 suites / 7 invariants): each 64 runs × 4,096 calls, 0 reverts. Partial: Bootstrap has unit/fork tests, no stateful handler yet |
 | Spec-to-code review | Internal read-only review | PASS WITH NOTES; Medium/Low gaps fixed or tracked before freeze |
 | Independent review | External or grant-funded human review | Pending (Gate 0) |
 

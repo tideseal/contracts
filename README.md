@@ -60,7 +60,7 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-rpc.publicnode.com \
 Current results (31 December 2026):
 
 - 52 unit test functions passing: TSEA 9, FeeVault 10, FeeRouter 6, FounderPool 13, BurnEngine 11, Bootstrap 3.
-- 2 stateful invariant suites (4 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting, supply/vesting monotonicity (64 runs × 4,096 calls, 0 reverts). Coverage is partial (no BurnEngine/Bootstrap handler yet).
+- 3 stateful invariant suites (7 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting, supply/vesting monotonicity; BurnEngine supply burn-only, WBNB conservation between engine and router, and epoch-finality monotonicity (each suite 64 runs × 4,096 calls, 0 reverts). Bootstrap still has unit/fork tests rather than a stateful handler.
 - 5 BSC fork tests passing: Bootstrap end-to-end; chunked oracle growth + `observe`; fee flow → settle → BP1 integration; below-minSpend retry; circuit-breaker skip.
 - Off-chain math and keeper in [`tideseal/tools`](https://github.com/tideseal/tools) (Rust): 10 core tests + 2 keeper tests.
 - Slither 0.11.6 static analysis completed with no Critical/High findings; raw log and triage live in the private HQ audit folder. Aderyn was not run because upstream retired it. Independent human audit is still pending (Gate 0).
