@@ -37,7 +37,7 @@ No. Core contracts have no owner, pause, upgrade, proxy, or rescue function. The
 No on-chain governance and no special founder class/veto. TSEA is a plain ERC-20. Optional non-binding off-chain signaling (1T=1V, excluding locked/pool/Safe/burn/zero addresses) may be considered after Gate 1 only.
 
 **What is the Safe/vault setup?**
-Planned: three separate Safe vaults (OpsVault 5%, BountyVault 3%, CommunityVault 2%), threshold 2, with a **Safe Guard founder-required** on every transaction including owner changes; founder + minimum 2 independent owners (may expand to 4); no recovery timelock (founder key loss freezes vaults). The Guard contract is not yet built/audited; no Safe exists yet.
+Planned: three separate Safe vaults (OpsVault 5%, BountyVault 3%, CommunityVault 2%), each with 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2 (higher allowed), with a **Safe Guard founder-required** on every transaction including owner changes (pending [PR #10](https://github.com/tideseal/contracts/pull/10)); Safe 1.5.0 SafeL2 and one shared Guard; no recovery timelock (Known Risk: founder key loss freezes vaults). The Guard is unaudited and unmerged; no Safe exists yet. Procedures: [`docs/multisig/`](multisig/README.md). Framework: [SEAL Multisig for Protocols](https://frameworks.securityalliance.org/multisig-for-protocols/overview/).
 
 **Is the code safe to use?**
 It has not been independently audited. Do not put real funds at risk. Use the public tests, docs, and independent review process; Gate 0 blocks deployment.
