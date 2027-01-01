@@ -40,7 +40,7 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 - Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault. Pancake v3's 68% LP share gives about 0.17% effective LP fee on the 0.25% tier.
 - Deployment: use `script/Deploy.s.sol` (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)); the 23-field config is built from `script/DeployLib.sol` constants, the Factory is checked before broadcast, and the broadcast is three sequential transactions, so use a private/MEV-protected RPC or atomic orchestration. The active upper range is the founder-approved ~$10B FDV target (spec v1.5; `TOKEN0_TICK_UPPER = -38250` in `script/DeployLib.sol`) and can be adjusted with that single constant edit if changed again.
 - Founder schedule (S5-flex): Redeem 5,000,000 is exercisable only by the founder in full months 13..60, capped by cumulative eligibility `floor(5,000,000 × (m - 12) / 48)` for months 13..59 and the full 5,000,000 from month 60; unused allowance carries forward (no mandatory monthly batch). At the example strike, the full 5,000,000 costs **0.54375862586 BNB**. Unexercised Redeem can be burned by anyone from month 61 (`NotExpired` through month 60). Each exercise vests separately in `FounderLock`: cliff 12 months, then linear over 48 months (exercise at m13: first unlock m26, full m73; exercise at m60: first unlock m73, full m120). Commitment 35,000,000 has a 36-month cliff, then 60 monthly tranches at months 37..96 (first tranche m37 = 583,333.333333333333333333; full at m96; claimable from m37).
-- The core contracts have no admin, upgrade path, or proxy. Three separate Safe vaults receive the 10% non-burn WBNB share and are published before deployment. Planned Safe design: threshold 2 + **Founder Guard founder-required** on every tx incl. owner changes; founder + minimum 2 independent owners (may expand up to 4); no recovery timelock (founder key loss freezes vaults); Guard contract must be built/audited before Safe creation.
+- The core contracts have no admin, upgrade path, or proxy. Three separate Safe vaults receive the 10% non-burn WBNB share and are published before deployment. Planned Safe design: each Safe owned by the founder plus 2 to 4 independent signers, threshold 2, **Founder Guard founder-required** on every tx incl. owner changes (pending PR #10); no recovery timelock (founder key loss freezes vaults); Guard must be reviewed before Safe creation.
 
 ## Documentation
 
@@ -53,6 +53,7 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 | [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md) | In/out of scope, invariants, fork evidence, Gate 0 exit criteria |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Frozen parameters, deterministic Bootstrap deploy script, chunked oracle runbook, keeper operation, post-deploy verification |
 | [`docs/FAQ.md`](docs/FAQ.md) | Plain-language answers on audit/deploy status, tokenomics, fees, founder schedule, BP1, governance, Safe design, contribution |
+| [`docs/multisig/`](docs/multisig/README.md) | Safe signer model, SEAL gap analysis, onboarding, tx verification, inventory, emergency procedures |
 
 ## Build and test
 
