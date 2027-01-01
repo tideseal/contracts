@@ -1,0 +1,682 @@
+{
+  "tool": "slither",
+  "version": "0.11.6",
+  "flags": "--exclude-dependencies --filter-paths test/",
+  "note": "Known findings from the frozen candidate. CI fails only on new High or Medium impact findings whose fingerprints are absent here. Low and Informational findings are reported, not blocking.",
+  "counts": {
+    "results": 74,
+    "classes": 17,
+    "high": 4,
+    "medium": 23,
+    "low": 29,
+    "informational": 18
+  },
+  "findings": [
+    {
+      "fingerprint": "729c1910531fd220d069e6bb12ea9f5ffa16f132a3719ad81dad3c0e2bcc14b1",
+      "check": "weak-prng",
+      "impact": "High",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:_meanTick",
+      "summary": "BurnEngine._meanTick(int56,uint256) (src/BurnEngine.sol#232-239) uses a weak PRNG: \"d < 0 && d % w != 0 (src/BurnEngine.sol#236)\""
+    },
+    {
+      "fingerprint": "646f82a583fdc149b9bc3502fbf8b64965ec4e27108be2ecb4b5cdb19a290877",
+      "check": "reentrancy-balance",
+      "impact": "High",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "Reentrancy in BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229): External call allowing reentrancy: - swapRouter.exactOutputSingle(ISwapRouter.ExactOutputSingleParams({tokenIn:address(WBNB),tokenOut:address(TSEA),fee:POOL_FEE,recipient:address(this),deadline:block.timestamp + deadlineWindow,amou"
+    },
+    {
+      "fingerprint": "cedc9aa762d107a8f2aa73a2e3197386f7057341249b32f157fa89756537d6b8",
+      "check": "reentrancy-balance",
+      "impact": "High",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "Reentrancy in BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229): External call allowing reentrancy: - swapRouter.exactOutputSingle(ISwapRouter.ExactOutputSingleParams({tokenIn:address(WBNB),tokenOut:address(TSEA),fee:POOL_FEE,recipient:address(this),deadline:block.timestamp + deadlineWindow,amou"
+    },
+    {
+      "fingerprint": "60db81848398ff5096aaf1c41019734c42498330da7abbee949428763945816a",
+      "check": "reentrancy-balance",
+      "impact": "High",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "Reentrancy in BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229): External call allowing reentrancy: - swapRouter.exactOutputSingle(ISwapRouter.ExactOutputSingleParams({tokenIn:address(WBNB),tokenOut:address(TSEA),fee:POOL_FEE,recipient:address(this),deadline:block.timestamp + deadlineWindow,amou"
+    },
+    {
+      "fingerprint": "654ac590ba862844699eee0ccdd095469c814c135f708047369c8521fb1e7cb7",
+      "check": "divide-before-multiply",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:onProtocolBurn",
+      "summary": "FounderPool.onProtocolBurn(uint256,uint256) (src/FounderPool.sol#181-209) performs a multiplication on the result of a division: - x = (p * engineBurned) / (supplyBefore - p) (src/FounderPool.sol#190) - xT = (x * redeemRemaining) / p (src/FounderPool.sol#193)"
+    },
+    {
+      "fingerprint": "db99b723208720401563f4dfb92b7a41ec77b473ea8d58da1bdf796952842f5f",
+      "check": "divide-before-multiply",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) performs a multiplication on the result of a division: - k = (block.timestamp - startTime) / epochDuration (src/BurnEngine.sol#134) - boundary = startTime + k * epochDuration (src/BurnEngine.sol#137)"
+    },
+    {
+      "fingerprint": "6f778e1fe578d22be92b0f6c22398ce415779719eb5a9813a90d2b7a749a95f8",
+      "check": "divide-before-multiply",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) performs a multiplication on the result of a division: - spendAfterFee = (spend * (BPS - POOL_FEE_BPS)) / BPS (src/BurnEngine.sol#182) - effectiveIn = (spendAfterFee * (BPS - maxSlippageBps)) / BPS (src/BurnEngine.sol#183)"
+    },
+    {
+      "fingerprint": "aaa5e35dfbd144e94d9b58c6c875c5c44ef2d7435dd50c3399d9f390dfe70998",
+      "check": "divide-before-multiply",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/libraries/TickMath.sol",
+      "element": "function:getSqrtRatioAtTick",
+      "summary": "TickMath.getSqrtRatioAtTick(int24) (src/libraries/TickMath.sol#12-41) performs a multiplication on the result of a division: - ratio = (ratio * 0x48a170391f7dc42444e8fa2) >> 128 (src/libraries/TickMath.sol#35) - ratio = type()(uint256).max / ratio (src/libraries/TickMath.sol#37)"
+    },
+    {
+      "fingerprint": "99ac41296bdd74fbd71f522231c7fa381d7a56358ec84ba5af74af0d3a28175c",
+      "check": "divide-before-multiply",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) performs a multiplication on the result of a division: - spend = (reservoir * spendBps) / BPS (src/BurnEngine.sol#172) - spendAfterFee = (spend * (BPS - POOL_FEE_BPS)) / BPS (src/BurnEngine.sol#182)"
+    },
+    {
+      "fingerprint": "4dd0484773d31160dea7d8c670f87a928422013b1624f0b4c87cf103a7bc81f3",
+      "check": "incorrect-equality",
+      "impact": "Medium",
+      "confidence": "High",
+      "file": "src/FounderLock.sol",
+      "element": "function:notifyRedeem",
+      "summary": "FounderLock.notifyRedeem(uint256) (src/FounderLock.sol#134-149) uses a dangerous strict equality: - redeemTranches[i].month == m (src/FounderLock.sol#138)"
+    },
+    {
+      "fingerprint": "35473933255dfb2345ce782de3bc4780458bdba38a51c27fe3fe718c3f444e68",
+      "check": "incorrect-equality",
+      "impact": "Medium",
+      "confidence": "High",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) uses a dangerous strict equality: - desiredOut == 0 (src/BurnEngine.sol#186)"
+    },
+    {
+      "fingerprint": "fb8f44314c623ba785469d04ac7fc04c04d55a3e2f11e510a100bf0181d31649",
+      "check": "incorrect-equality",
+      "impact": "Medium",
+      "confidence": "High",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268) uses a dangerous strict equality: - liquidity == 0 (src/Bootstrap.sol#250)"
+    },
+    {
+      "fingerprint": "aab642fd3af85838636428fba2959a236febf45b670985ce9950e9c95ec87d44",
+      "check": "reentrancy-no-eth",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:claimCommitment",
+      "summary": "Reentrancy in FounderLock.claimCommitment() (src/FounderLock.sol#174-187): External calls: - IFounderPool(pool).sync() (src/FounderLock.sol#179) State variables written after the call(s): - _lock = 1 (src/FounderLock.sol#186) FounderLock._lock (src/FounderLock.sol#56) can be used in cross function r"
+    },
+    {
+      "fingerprint": "4fb2e89332f8d618ddb0e2975f3e4c082885d87a16011c37f230e36fe61daa6e",
+      "check": "reentrancy-no-eth",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "Reentrancy in BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229): External calls: - swapRouter.exactOutputSingle(ISwapRouter.ExactOutputSingleParams({tokenIn:address(WBNB),tokenOut:address(TSEA),fee:POOL_FEE,recipient:address(this),deadline:block.timestamp + deadlineWindow,amountOut:desiredOut,am"
+    },
+    {
+      "fingerprint": "47070ee00835a9cddf3955e472d879797fa305326ca821d93b6b0508e0754588",
+      "check": "reentrancy-no-eth",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeVault.sol",
+      "element": "function:collect",
+      "summary": "Reentrancy in FeeVault.collect() (src/FeeVault.sol#55-71): External calls: - (amount0,amount1) = NPM.collect(INonfungiblePositionManager.CollectParams({tokenId:tokenId,recipient:router,amount0Max:type()(uint128).max,amount1Max:type()(uint128).max})) (src/FeeVault.sol#62-66) - feeRouter.route() (src/"
+    },
+    {
+      "fingerprint": "ba9d3e8761268874f9625fa3d07edc28c7cb9b80b1f0315898e272dddcc0c075",
+      "check": "reentrancy-no-eth",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:onProtocolBurn",
+      "summary": "Reentrancy in FounderPool.onProtocolBurn(uint256,uint256) (src/FounderPool.sol#181-209): External calls: - _sync() (src/FounderPool.sol#183) - founderLock.notifyCommitment(total) (src/FounderPool.sol#174) State variables written after the call(s): - commitmentUnvested -= xK (src/FounderPool.sol#204)"
+    },
+    {
+      "fingerprint": "5db40e85ca2190702486db2794e919c3092e210275b8ccb8ee2449b7d5f472df",
+      "check": "reentrancy-no-eth",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeRouter.sol",
+      "element": "function:route",
+      "summary": "Reentrancy in FeeRouter.route() (src/FeeRouter.sol#58-89): External calls: - IBurnable(address(TSEA)).burn(tseaBal) (src/FeeRouter.sol#64) State variables written after the call(s): - _lock = 1 (src/FeeRouter.sol#88) FeeRouter._lock (src/FeeRouter.sol#28) can be used in cross function reentrancies: "
+    },
+    {
+      "fingerprint": "1c3c4cfd2f2a48911a9e72a87b3f2e43573faa2e798c4fd0146a29a84670fa72",
+      "check": "uninitialized-local",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeRouter.sol",
+      "element": "variable:toOps",
+      "summary": "FeeRouter.route().toOps (src/FeeRouter.sol#68) is a local variable never initialized"
+    },
+    {
+      "fingerprint": "a84f7ae5ca425e38da4e9435dc94c805167adb5c9b0033be0cdb02a4357ad9c9",
+      "check": "uninitialized-local",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeRouter.sol",
+      "element": "variable:toBounty",
+      "summary": "FeeRouter.route().toBounty (src/FeeRouter.sol#69) is a local variable never initialized"
+    },
+    {
+      "fingerprint": "ee281589ed50ecab00973cefb024296b066f62cebc6ffbb057212f91b9f1a446",
+      "check": "uninitialized-local",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeRouter.sol",
+      "element": "variable:toEngine",
+      "summary": "FeeRouter.route().toEngine (src/FeeRouter.sol#71) is a local variable never initialized"
+    },
+    {
+      "fingerprint": "042be818e7c1b2bb8bd5287514612ba3cd85dfded1a40b0560a8177ae2c1b98c",
+      "check": "uninitialized-local",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "variable:entitled",
+      "summary": "FounderLock.redeemEntitlement().entitled (src/FounderLock.sol#107) is a local variable never initialized"
+    },
+    {
+      "fingerprint": "f3a03cc6dd61c25d33aad7729019382944957641df6a3a8694b3562ee432f4bc",
+      "check": "uninitialized-local",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeRouter.sol",
+      "element": "variable:toCommunity",
+      "summary": "FeeRouter.route().toCommunity (src/FeeRouter.sol#70) is a local variable never initialized"
+    },
+    {
+      "fingerprint": "1b6228e65cb319d30786f1df28da269dec860f0de96b6b8621608dc858faa226",
+      "check": "unused-return",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/FeeVault.sol",
+      "element": "function:constructor",
+      "summary": "FeeVault.constructor(address,address,address,address,uint256) (src/FeeVault.sol#32-51) ignores return value by (None,None,t0,t1,fee,None,None,None,None,None,None,None) = NPM.positions(tokenId_) (src/FeeVault.sol#45)"
+    },
+    {
+      "fingerprint": "909124e5a341dbf244b33dd42e2ed1e755803a7ccaaea53c2120abe002b6b61d",
+      "check": "unused-return",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268) ignores return value by (curSqrtPrice,curTick,None,None,None,None,None) = IPancakeV3Pool(poolAddr).slot0() (src/Bootstrap.sol#200)"
+    },
+    {
+      "fingerprint": "bd4d4b5a7dc3634865504e95c99f99ea1c113369235b57c72f8e5eb857bfd21d",
+      "check": "unused-return",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) ignores return value by swapRouter.exactOutputSingle(ISwapRouter.ExactOutputSingleParams({tokenIn:address(WBNB),tokenOut:address(TSEA),fee:POOL_FEE,recipient:address(this),deadline:block.timestamp + deadlineWindow,amountOut:desiredOut,amountInMax"
+    },
+    {
+      "fingerprint": "e6dd687ee4de5d1cac16d84cd3b91cb566822737a87a7ac53e9787316c92336d",
+      "check": "unused-return",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268) ignores return value by (tid,liquidity,None,None) = INonfungiblePositionManager(cfg.npm).mint(INonfungiblePositionManager.MintParams({token0:token0,token1:token1,fee:POOL_FEE,tickLower:cfg.tickLower,tickUpper:cfg.tickUpper,amount0D"
+    },
+    {
+      "fingerprint": "612be74ea88f595b3100fa35e72992102769e9805e58e5de3212f53e0d0d4c24",
+      "check": "unused-return",
+      "impact": "Medium",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) ignores return value by (tickCums,None) = pool.observe(secondsAgos) (src/BurnEngine.sol#152)"
+    },
+    {
+      "fingerprint": "fdc884180d2ec467edf6899d246294eb63eb0f1e30e90ec83c39179db852e0da",
+      "check": "missing-zero-check",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FeeVault.sol",
+      "element": "variable:t1",
+      "summary": "FeeVault.constructor(address,address,address,address,uint256).t1 (src/FeeVault.sol#43) lacks a zero-check on : - token1 = t1 (src/FeeVault.sol#50)"
+    },
+    {
+      "fingerprint": "606684bff5a7954d725850062b01effb18984da2323b9a349814043dc65912e3",
+      "check": "missing-zero-check",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FeeVault.sol",
+      "element": "variable:t0",
+      "summary": "FeeVault.constructor(address,address,address,address,uint256).t0 (src/FeeVault.sol#42) lacks a zero-check on : - token0 = t0 (src/FeeVault.sol#49)"
+    },
+    {
+      "fingerprint": "185a23fd278bb767733b2b27d19b92156fd2a787995f078cebd70cfda7a14b3e",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:burnExpiredRedeem",
+      "summary": "Reentrancy in FounderPool.burnExpiredRedeem() (src/FounderPool.sol#250-260): External calls: - _sync() (src/FounderPool.sol#251) - founderLock.notifyCommitment(total) (src/FounderPool.sol#174) State variables written after the call(s): - redeemRemaining = 0 (src/FounderPool.sol#256)"
+    },
+    {
+      "fingerprint": "c3f2291a8e5023d7bfd3b64e1d5c6eb10727a37d6faf10d9ce48a3b63b8b40e6",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:exerciseRedeem",
+      "summary": "Reentrancy in FounderPool.exerciseRedeem(uint256) (src/FounderPool.sol#217-245): External calls: - _sync() (src/FounderPool.sol#219) - founderLock.notifyCommitment(total) (src/FounderPool.sol#174) State variables written after the call(s): - redeemExercised = newExercised (src/FounderPool.sol#232) -"
+    },
+    {
+      "fingerprint": "77fa60a274a29bf17384003b206066b9bc3f48b8a86ed11bacc80afa7429398e",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:onProtocolBurn",
+      "summary": "Reentrancy in FounderPool.onProtocolBurn(uint256,uint256) (src/FounderPool.sol#181-209): External calls: - _sync() (src/FounderPool.sol#183) - founderLock.notifyCommitment(total) (src/FounderPool.sol#174) State variables written after the call(s): - redeemRemaining -= xT (src/FounderPool.sol#203)"
+    },
+    {
+      "fingerprint": "ef2dd0be0d5c06b429c92d30cf34e16b964eb0eefd39d546044ce9355f2f4942",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:claimCommitment",
+      "summary": "Reentrancy in FounderLock.claimCommitment() (src/FounderLock.sol#174-187): External calls: - IFounderPool(pool).sync() (src/FounderLock.sol#179) State variables written after the call(s): - commitmentClaimed += amount (src/FounderLock.sol#182)"
+    },
+    {
+      "fingerprint": "68411c0b1ff627ad526876d94b4517bdb182d5c49bc7f1f158cff33f8de6e299",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Reentrancy in Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268): External calls: - poolAddr = INonfungiblePositionManager(cfg.npm).createAndInitializePoolIfNecessary(token0,token1,POOL_FEE,cfg.sqrtPriceX96) (src/Bootstrap.sol#191-192) - be = IBurnEngineDeployer(cfg.burnEngineDeplo"
+    },
+    {
+      "fingerprint": "89075c22da5bf11e5b42fc4005ab5c884802e2ffa46f67539099d16b4aabf2eb",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Reentrancy in Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268): External calls: - poolAddr = INonfungiblePositionManager(cfg.npm).createAndInitializePoolIfNecessary(token0,token1,POOL_FEE,cfg.sqrtPriceX96) (src/Bootstrap.sol#191-192) State variables written after the call(s): - p"
+    },
+    {
+      "fingerprint": "4b5a1f6c8cf6bb291681aa1f07ecd9479c4f7849750c3ce823344c103bcc0653",
+      "check": "reentrancy-benign",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Reentrancy in Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268): External calls: - poolAddr = INonfungiblePositionManager(cfg.npm).createAndInitializePoolIfNecessary(token0,token1,POOL_FEE,cfg.sqrtPriceX96) (src/Bootstrap.sol#191-192) - be = IBurnEngineDeployer(cfg.burnEngineDeplo"
+    },
+    {
+      "fingerprint": "e5eb2f904108a9320d40d9e7b89fefe7248adccbfc3fa3d38230fc723cf61c5a",
+      "check": "reentrancy-events",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FeeRouter.sol",
+      "element": "function:route",
+      "summary": "Reentrancy in FeeRouter.route() (src/FeeRouter.sol#58-89): External calls: - IBurnable(address(TSEA)).burn(tseaBal) (src/FeeRouter.sol#64) Event emitted after the call(s): - Routed(tseaBal,toEngine,toOps,toBounty,toCommunity) (src/FeeRouter.sol#87)"
+    },
+    {
+      "fingerprint": "6dc0182951aae7c052ccb97d8f070743b8872c5c41bb583b87b3107fdfda0388",
+      "check": "reentrancy-events",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FeeVault.sol",
+      "element": "function:collect",
+      "summary": "Reentrancy in FeeVault.collect() (src/FeeVault.sol#55-71): External calls: - (amount0,amount1) = NPM.collect(INonfungiblePositionManager.CollectParams({tokenId:tokenId,recipient:router,amount0Max:type()(uint128).max,amount1Max:type()(uint128).max})) (src/FeeVault.sol#62-66) Event emitted after the c"
+    },
+    {
+      "fingerprint": "b04e1311c1ea8eb563f126fc31fd9985b1018c8f068bc5c5b2a304dd986aa0fa",
+      "check": "reentrancy-events",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:claimCommitment",
+      "summary": "Reentrancy in FounderLock.claimCommitment() (src/FounderLock.sol#174-187): External calls: - IFounderPool(pool).sync() (src/FounderLock.sol#179) Event emitted after the call(s): - CommitmentClaimed(amount,month()) (src/FounderLock.sol#184)"
+    },
+    {
+      "fingerprint": "48be5503e9e4293e92cab333f5b019e21ba687dfde8e71b9a8fdc6b5521d1e6c",
+      "check": "reentrancy-events",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Reentrancy in Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268): External calls: - poolAddr = INonfungiblePositionManager(cfg.npm).createAndInitializePoolIfNecessary(token0,token1,POOL_FEE,cfg.sqrtPriceX96) (src/Bootstrap.sol#191-192) - be = IBurnEngineDeployer(cfg.burnEngineDeplo"
+    },
+    {
+      "fingerprint": "2556f76660aa337e2972e84673aa3bd5a01b0a197230a2cc9158a326435c9823",
+      "check": "reentrancy-events",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "Reentrancy in BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229): External calls: - swapRouter.exactOutputSingle(ISwapRouter.ExactOutputSingleParams({tokenIn:address(WBNB),tokenOut:address(TSEA),fee:POOL_FEE,recipient:address(this),deadline:block.timestamp + deadlineWindow,amountOut:desiredOut,am"
+    },
+    {
+      "fingerprint": "4327772c203efae969e98d5b7d099d8d189a555960fd95ba3e12ad3a5783d727",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:_meanTick",
+      "summary": "BurnEngine._meanTick(int56,uint256) (src/BurnEngine.sol#232-239) uses timestamp for comparisons Dangerous comparisons: - d < 0 && d % w != 0 (src/BurnEngine.sol#236) - require(bool,string)(t >= type()(int24).min && t <= type()(int24).max,TICK_RANGE) (src/BurnEngine.sol#237)"
+    },
+    {
+      "fingerprint": "0804b8bcfc278a634e576a195f741704a30de030a487909a6ddae92a5b7bbd1d",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:settleEpoch",
+      "summary": "BurnEngine.settleEpoch() (src/BurnEngine.sol#128-229) uses timestamp for comparisons Dangerous comparisons: - block.timestamp < startTime + epochDuration (src/BurnEngine.sol#132) - k <= lastFinalizedEpoch (src/BurnEngine.sol#135) - delta > maxSettleDelay (src/BurnEngine.sol#141) - lastTwapSet && tse"
+    },
+    {
+      "fingerprint": "3f44356c4d7245b59cd1135901b8c21e92258ef295a8378be57cf48a523d17c4",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:month",
+      "summary": "FounderLock.month() (src/FounderLock.sol#84-88) uses timestamp for comparisons Dangerous comparisons: - block.timestamp <= launchTime (src/FounderLock.sol#85) - m > MAX_MONTHS (src/FounderLock.sol#87)"
+    },
+    {
+      "fingerprint": "5683cd4320dcc42523909d99184d4e2f46736849e24f476c15f45f99df45a0eb",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:redeemEntitlement",
+      "summary": "FounderLock.redeemEntitlement() (src/FounderLock.sol#104-117) uses timestamp for comparisons Dangerous comparisons: - numerator > 0 (src/FounderLock.sol#112) - m > tranche.month (src/FounderLock.sol#110)"
+    },
+    {
+      "fingerprint": "42e8b0bcceb0f5d01f37a9d5f5ab5a445a16af7e4d4258514683910594e6517f",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:burnExpiredRedeem",
+      "summary": "FounderPool.burnExpiredRedeem() (src/FounderPool.sol#250-260) uses timestamp for comparisons Dangerous comparisons: - month() <= REDEEM_EXERCISE_END (src/FounderPool.sol#252)"
+    },
+    {
+      "fingerprint": "ab2669784f178a67e8e2243bb81fceceb62be45829cb38d30798118571fb56b2",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:exerciseRedeem",
+      "summary": "FounderPool.exerciseRedeem(uint256) (src/FounderPool.sol#217-245) uses timestamp for comparisons Dangerous comparisons: - m > REDEEM_EXERCISE_END (src/FounderPool.sol#222) - newExercised > redeemEligibility(m) (src/FounderPool.sol#227)"
+    },
+    {
+      "fingerprint": "b3d5fad01d2c3262df1b3f626f66c28dba6a0f8f87136a5f0910d18f44e5912f",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:_quoteAtTick",
+      "summary": "BurnEngine._quoteAtTick(int24,uint256,address,address) (src/BurnEngine.sol#249-268) uses timestamp for comparisons Dangerous comparisons: - s <= type()(uint128).max (src/BurnEngine.sol#257) - s <= type()(uint128).max (src/BurnEngine.sol#263)"
+    },
+    {
+      "fingerprint": "cac6b56250d340780ba5b3b1c8d3776ffef0ad1420a4a458bcc87d242f04feee",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/BurnEngine.sol",
+      "element": "function:_clampTick",
+      "summary": "BurnEngine._clampTick(int24) (src/BurnEngine.sol#242-246) uses timestamp for comparisons Dangerous comparisons: - tick < tickLower (src/BurnEngine.sol#243) - tick > tickUpper (src/BurnEngine.sol#244)"
+    },
+    {
+      "fingerprint": "db8cf01d79f29677845c1acc9389e5ca280261dbeea4c59640b785e75b0567e6",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:notifyRedeem",
+      "summary": "FounderLock.notifyRedeem(uint256) (src/FounderLock.sol#134-149) uses timestamp for comparisons Dangerous comparisons: - redeemTranches[i].month == m (src/FounderLock.sol#138)"
+    },
+    {
+      "fingerprint": "27588b5fefead93e50aee67859c5b079684223db8d9ce5247fd0d6c357feafc0",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:redeemEligibility",
+      "summary": "FounderPool.redeemEligibility(uint256) (src/FounderPool.sol#138-142) uses timestamp for comparisons Dangerous comparisons: - m <= REDEEM_CLIFF_MONTHS (src/FounderPool.sol#139) - m >= REDEEM_EXERCISE_END (src/FounderPool.sol#140)"
+    },
+    {
+      "fingerprint": "4e040f9cdd1bc09040bb2f188981347db477bf005cd0355e4ba4bffed4f217c3",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:_sync",
+      "summary": "FounderPool._sync() (src/FounderPool.sol#151-176) uses timestamp for comparisons Dangerous comparisons: - target <= last (src/FounderPool.sol#155) - last < target (src/FounderPool.sol#159) - m > COMMITMENT_VEST_END (src/FounderPool.sol#154)"
+    },
+    {
+      "fingerprint": "02c87b67f86072925481a4afa51c91f52ef6bc2d9cdea5c1ec71e3b45ace3ed9",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderPool.sol",
+      "element": "function:month",
+      "summary": "FounderPool.month() (src/FounderPool.sol#130-134) uses timestamp for comparisons Dangerous comparisons: - block.timestamp <= launchTime (src/FounderPool.sol#131) - m > MAX_MONTHS (src/FounderPool.sol#133)"
+    },
+    {
+      "fingerprint": "001ac672c3fe1abc8fa9356c782d2f0ef946baebda7504ff7a805b149180a437",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268) uses timestamp for comparisons Dangerous comparisons: - address(fp) != predictedFounderPool (src/Bootstrap.sol#177) - address(fl) != predictedFounderLock (src/Bootstrap.sol#182) - be != predictedBurnEngine (src/Bootstrap.sol#226) -"
+    },
+    {
+      "fingerprint": "0d8390c81081d1b5c02217a4769b9892efe19dd0922b5d47f704c71c198a8bb2",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:redeemUnlockNumerator",
+      "summary": "FounderLock.redeemUnlockNumerator(uint256) (src/FounderLock.sol#97-101) uses timestamp for comparisons Dangerous comparisons: - k <= CLIFF_MONTHS (src/FounderLock.sol#98) - k >= CLIFF_MONTHS + VEST_MONTHS (src/FounderLock.sol#99)"
+    },
+    {
+      "fingerprint": "44803ab11dfcc2592f9ad0449bfbcec761728cc4bad6116fbb64fc6923e6fa79",
+      "check": "timestamp",
+      "impact": "Low",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:claimableCommitment",
+      "summary": "FounderLock.claimableCommitment() (src/FounderLock.sol#126-129) uses timestamp for comparisons Dangerous comparisons: - month() <= COMMITMENT_CLIFF_MONTHS (src/FounderLock.sol#127)"
+    },
+    {
+      "fingerprint": "319fc94a432369a0d934b05450728a372487f60f1e1bb968252ab9652ae5e450",
+      "check": "pragma",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "lib/openzeppelin-contracts/contracts/interfaces/IERC1363.sol",
+      "element": "pragma:>=0.6.2",
+      "summary": "5 different versions of Solidity are used: - Version constraint >=0.6.2 is used by: ->=0.6.2 (lib/openzeppelin-contracts/contracts/interfaces/IERC1363.sol#4) ->=0.6.2 (lib/openzeppelin-contracts/contracts/interfaces/IERC20Metadata.sol#4) ->=0.6.2 (lib/openzeppelin-contracts/contracts/token/ERC20/ext"
+    },
+    {
+      "fingerprint": "7bcaa7ce37ca16e7c2259f3f0908eeb0ca93343ea239951b8ea124c67168da76",
+      "check": "costly-loop",
+      "impact": "Informational",
+      "confidence": "Medium",
+      "file": "src/FounderLock.sol",
+      "element": "function:notifyRedeem",
+      "summary": "FounderLock.notifyRedeem(uint256) (src/FounderLock.sol#134-149) has costly operations inside a loop: - redeemTotal += amount (src/FounderLock.sol#140)"
+    },
+    {
+      "fingerprint": "d57fc83326b804c35a1e11d12cce44adab44391487d1ca26ad8d7036de7173d0",
+      "check": "cyclomatic-complexity",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/libraries/TickMath.sol",
+      "element": "function:getSqrtRatioAtTick",
+      "summary": "TickMath.getSqrtRatioAtTick(int24) (src/libraries/TickMath.sol#12-41) has a high cyclomatic complexity (24)."
+    },
+    {
+      "fingerprint": "c1acb9f60846daf2a7ead447169b3dd5fef6b2524ef68bf758507dffdc871c89",
+      "check": "cyclomatic-complexity",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/Bootstrap.sol",
+      "element": "function:deploy",
+      "summary": "Bootstrap.deploy(Bootstrap.DeployConfig) (src/Bootstrap.sol#129-268) has a high cyclomatic complexity (23)."
+    },
+    {
+      "fingerprint": "7052b6a04ed9f958be682ef515252de8cc14ce7d91da8cd3402a0c44a3a19e67",
+      "check": "missing-inheritance",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/BurnEngineDeployer.sol",
+      "element": "contract:BurnEngineDeployer",
+      "summary": "BurnEngineDeployer (src/BurnEngineDeployer.sol#11-71) should inherit from IBurnEngineDeployer (src/Bootstrap.sol#14-35)"
+    },
+    {
+      "fingerprint": "af322af4afe14f146d53dfeaf42f41dacdf59877c91be67d8a30bc0013d2f102",
+      "check": "missing-inheritance",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FounderLock.sol",
+      "element": "contract:FounderLock",
+      "summary": "FounderLock (src/FounderLock.sol#21-188) should inherit from IFounderLock (src/interfaces/ITideseal.sol#17-22)"
+    },
+    {
+      "fingerprint": "8795e4562414fb51853e489016ea3a6466d87d802ac7eeec7c60fa272f5619d7",
+      "check": "missing-inheritance",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FounderPool.sol",
+      "element": "contract:FounderPool",
+      "summary": "FounderPool (src/FounderPool.sol#26-261) should inherit from IFounderPool (src/interfaces/ITideseal.sol#12-15)"
+    },
+    {
+      "fingerprint": "2f093bc2724f97f7d7d4af069be0da2541f2af5d9fd1c7d410eb04b06f2e7f5e",
+      "check": "missing-inheritance",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/TSEA.sol",
+      "element": "contract:TSEA",
+      "summary": "TSEA (src/TSEA.sol#12-25) should inherit from IBurnable (src/interfaces/ITideseal.sol#4-6)"
+    },
+    {
+      "fingerprint": "55a4ee858a680df8f2843d06ca590d15e36267b531af027dc4436ce153ee75c6",
+      "check": "missing-inheritance",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FeeRouter.sol",
+      "element": "contract:FeeRouter",
+      "summary": "FeeRouter (src/FeeRouter.sol#13-90) should inherit from IFeeRouter (src/interfaces/ITideseal.sol#8-10)"
+    },
+    {
+      "fingerprint": "fd2658f887bc58a5d5dded6a4d630f937b703c74c0a8e7015ccd22248390fb30",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FeeRouter.sol",
+      "element": "variable:WBNB",
+      "summary": "Variable FeeRouter.WBNB (src/FeeRouter.sol#22) is not in mixedCase"
+    },
+    {
+      "fingerprint": "aad60a6283cf0185fd9e7208d1a2b425fc51fe60f4044b200fb2ce3fb157f505",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/BurnEngine.sol",
+      "element": "variable:WBNB",
+      "summary": "Variable BurnEngine.WBNB (src/BurnEngine.sol#30) is not in mixedCase"
+    },
+    {
+      "fingerprint": "935755ef7c246f59106cc2bf049ddb89fcd35c45133c04cfba26c487bf78494f",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FeeRouter.sol",
+      "element": "variable:TSEA",
+      "summary": "Variable FeeRouter.TSEA (src/FeeRouter.sol#21) is not in mixedCase"
+    },
+    {
+      "fingerprint": "0ac044afed9165b4614817d612ca0b0eab0c42a3faec943b58c75eaaabeeacf3",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FounderLock.sol",
+      "element": "variable:TSEA",
+      "summary": "Variable FounderLock.TSEA (src/FounderLock.sol#41) is not in mixedCase"
+    },
+    {
+      "fingerprint": "63a432a4ca5f9e81678d5e899d9328c39b5ea7a4311d84b08283f993ccfd07c6",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FounderPool.sol",
+      "element": "variable:TSEA",
+      "summary": "Variable FounderPool.TSEA (src/FounderPool.sol#46) is not in mixedCase"
+    },
+    {
+      "fingerprint": "f7641b27923b3a0dd75f576db11326ef8da2fdb9b81621f754e3736f4348ed54",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FeeVault.sol",
+      "element": "variable:NPM",
+      "summary": "Variable FeeVault.NPM (src/FeeVault.sol#16) is not in mixedCase"
+    },
+    {
+      "fingerprint": "4ae56baf3d1c75ddabdfb15fa376cd13292ee29f654692ff7838afdc7e82be9a",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/FounderPool.sol",
+      "element": "variable:WBNB",
+      "summary": "Variable FounderPool.WBNB (src/FounderPool.sol#47) is not in mixedCase"
+    },
+    {
+      "fingerprint": "eae989c0d2b4fc77659ba3d14476663a9dcee4c21480f947bcaa806a4fed3c6c",
+      "check": "naming-convention",
+      "impact": "Informational",
+      "confidence": "High",
+      "file": "src/BurnEngine.sol",
+      "element": "variable:TSEA",
+      "summary": "Variable BurnEngine.TSEA (src/BurnEngine.sol#29) is not in mixedCase"
+    },
+    {
+      "fingerprint": "a9b367c078d4784dc8b1af3ae761eb0b15a11f9af0f4bf77f9138bd7a3477c5a",
+      "check": "too-many-digits",
+      "impact": "Informational",
+      "confidence": "Medium",
+      "file": "src/libraries/TickMath.sol",
+      "element": "function:getSqrtRatioAtTick",
+      "summary": "TickMath.getSqrtRatioAtTick(int24) (src/libraries/TickMath.sol#12-41) uses literals with too many digits: - ratio = 0x100000000000000000000000000000000 (src/libraries/TickMath.sol#16)"
+    }
+  ]
+}
