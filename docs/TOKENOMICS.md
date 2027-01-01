@@ -56,7 +56,7 @@ There is no presale and no public sale. The only non-liquidity allocation is the
 | WBNB fees | 90% `BurnEngine` (buyback reservoir), 5% `OpsVault`, 3% `BountyVault`, 2% `CommunityVault` |
 | Rounding | WBNB dust after flooring the three percentages goes to `BurnEngine` |
 
-There is no LP top-up in v1 and no arbitrary call path. The three vaults are meant to be separate Safes, each owned by the founder plus 2 to 4 independent signers, threshold 2, with a founder-required Safe Guard (pending PR #10). Their addresses are fixed in `FeeRouter` at deployment and must be published before deployment. See [`docs/multisig/`](multisig/README.md).
+There is no LP top-up in v1 and no arbitrary call path. The three vaults are meant to be separate Safes, each with 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2, with a founder-required Safe Guard (pending PR #10). Their addresses are fixed in `FeeRouter` at deployment and must be published before deployment. See [`docs/multisig/`](multisig/README.md).
 
 ## Tide Engine (BurnEngine v1)
 
@@ -157,7 +157,7 @@ This exact example is asserted in `test_OnProtocolBurnS5FlexExampleExactly`. Aft
 
 ## Ops, bounty, and community vaults
 
-The 10% non-burn share of WBNB fees is split across three separate Safe multisigs (ops, bounty, community). Before Gate 0 closes, each Safe must be owned by the founder plus 2 to 4 independent signers, with threshold 2 and a founder-required Safe Guard (pending PR #10), and all addresses must be published. There is no recovery timelock.
+The 10% non-burn share of WBNB fees is split across three separate Safe multisigs (ops, bounty, community). Before Gate 0 closes, each Safe must have 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2, and a founder-required Safe Guard (pending PR #10), and all addresses must be published. There is no recovery timelock.
 
 - **Contributor pay (spec v1.5 E2):** from Gate 1 onward, contributor pay including the founder is capped at 40% of the OpsVault WBNB balance measured at the start of the calendar month (excluding E4 Tide POL funds), requires an invoice plus approval from another signer (co-signer), and is paid in WBNB/stablecoins (not TSEA) so the founder can earn without selling tokens. Founder approval can never be the sole approval for the founder's own payment; every payment is logged publicly.
 - **Tide POL (spec v1.5 E4):** Protocol-Owned Liquidity runs via the OpsVault after launch/Gate 1, with up to 20% of monthly WBNB inflow allocated: half of the WBNB buys TSEA on the open market, and the TSEA bought plus the other half of the WBNB are paired into a wide-range PancakeSwap v3 TSEA/WBNB LP position held by the OpsVault Safe (not `FeeVault`, whose LP is untouched). No POL buy may be executed within 60 minutes before a BurnEngine epoch boundary. Monthly cap, public transaction records, and disclosure of impermanent-loss risk apply; audit/bounty/community funds are never used. POL adds WBNB bid depth and market-buys TSEA; it is not a price floor and does not restrict trading.

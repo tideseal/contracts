@@ -156,5 +156,5 @@ The review should produce a written report over the frozen commit with severity 
 - Every Medium/Low finding has a fix or a written, dated acceptance rationale.
 - The final commit hash is recorded in `docs/DEPLOYMENT.md` and on the TIDESEAL Roadmap.
 - The deployment commit equals the audited commit (no post-audit edits without re-review).
-- Audit funding/LOI, ownership map, FeeVault verification, deployment simulation, and the three Safe signer addresses are published. Each Safe is owned by the founder plus 2 to 4 independent signers, threshold 2, with a founder-required Safe Guard (pending PR #10).
+- Audit funding/LOI, ownership map, FeeVault verification, deployment simulation, and the three Safe signer addresses are published. Each Safe has 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2, with a founder-required Safe Guard (pending PR #10).
 - Keeper / Rust tools review evidence (spec v1.5 §2 item 6) is recorded separately from the Solidity contracts commit.

@@ -12,11 +12,11 @@ TIDESEAL core contracts have no owner, pause, or upgrade path. The only off-chai
 
 ## Decided signer model
 
-Each Safe is owned by **the founder plus 2 to 4 independent signers**, with **threshold 2**. A Safe Guard ([PR #10](https://github.com/tideseal/contracts/pull/10), `FounderGuard` for Safe 1.5.0) requires the **founder's signature on every transaction**, including owner changes. There is **no recovery timelock**. Founder key loss freezes all three vaults.
+Each Safe has **3 to 5 owners** (**the founder plus 2 to 4 independent signers**), with **threshold at least 2** (higher allowed). A Safe Guard ([PR #10](https://github.com/tideseal/contracts/pull/10), `FounderGuard` for Safe 1.5.0) requires the **founder's signature on every transaction**, including owner changes. There is **no recovery timelock**. Founder key loss is a **Known Risk**: all three vaults freeze. That risk is to be decided before the next audit; there is no recovery code for now. See PR #10 `docs/SAFE-GUARD.md`.
 
 That model is the source of truth. Older docs that said 2-of-3 are outdated.
 
-The Guard in PR #10 is unaudited, unmerged, and currently locks owner count at 3..4 (founder plus 2 or 3 independent owners). Expanding to 4 independent signers (5 owners) needs a Guard change before Safe creation. See [SEAL-GAP-ANALYSIS.md](SEAL-GAP-ANALYSIS.md).
+Confirmed Safe setup: Safe 1.5.0 SafeL2, the official 1.5.0 CompatibilityFallbackHandler, delegatecall only to MultiSendCallOnly (a Safe upgrade requires removing the Guard first), and one shared Guard for all three vaults. PR #10 is being updated so the Guard allows up to 5 owners and a threshold >= 2 check. The Guard remains unaudited and unmerged. See [SEAL-GAP-ANALYSIS.md](SEAL-GAP-ANALYSIS.md).
 
 ## Documents
 

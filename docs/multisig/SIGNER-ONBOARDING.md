@@ -9,12 +9,12 @@ Framework: [Joining a Multisig](https://frameworks.securityalliance.org/multisig
 Each of OpsVault, BountyVault, and CommunityVault is owned by:
 
 - the founder (required signer on every transaction once the Safe Guard in [PR #10](https://github.com/tideseal/contracts/pull/10) is installed);
-- **2 to 4 independent signers**;
-- **threshold 2**.
+- **2 to 4 independent signers** (3 to 5 owners total);
+- **threshold at least 2** (higher allowed).
 
 Independent signers review and co-sign vault transactions. They cannot move core-protocol funds, mint, pause, or upgrade contracts. They can, with the founder, move that vault's WBNB (and any later assets the vault holds).
 
-The Guard in PR #10 currently allows 3 or 4 owners total. Until that Guard is changed, recruitment can confirm at most 3 independent signers. The decided model still allows 4 independent signers.
+The decided owner cap is 5. PR #10 is being updated so the Guard allows up to 5 owners and a threshold >= 2 check. Recruitment may confirm up to 4 independent signers.
 
 ## Independence criteria
 

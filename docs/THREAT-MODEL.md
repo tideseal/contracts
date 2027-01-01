@@ -11,7 +11,7 @@
 | BurnEngine WBNB reservoir | `BurnEngine` (ownerless) | TWAP manipulation, swap failure/DoS, slippage, MEV, spend/output cap interaction |
 | Founder pool 40M (5M Redeem + 35M Commitment) | `FounderPool` / `FounderLock`; immutable founder EOA | BP1 accounting, vesting/expiry boundaries, key loss/compromise, reentrancy, rounding |
 | One-shot deployment | `Bootstrap` (immutable deployer) + `BurnEngineDeployer` | Front-running/address griefing, misconfiguration, wrong router/pair, residual approvals/dust |
-| Off-chain Safe vaults | 3 separate Safes; founder + 2 to 4 independent signers; threshold 2; Founder Guard pending PR #10 | Signer collusion, owner rotation, founder key loss (vaults freeze; no recovery timelock), policy ambiguity (E2/E4 are off-chain) |
+| Off-chain Safe vaults | 3 separate Safes; 3 to 5 owners (founder + 2 to 4 independent signers); threshold at least 2; Founder Guard pending PR #10 | Signer collusion, owner rotation, founder key loss (Known Risk: vaults freeze; no recovery timelock; decide before the next audit), policy ambiguity (E2/E4 are off-chain) |
 
 ## Actors
 
@@ -43,7 +43,7 @@
 | LP exhausted above upper range | Active range upper ≈$10B: at top all 960M TSEA is in pool as WBNB only; above range no TSEA liquidity; DEX-only founder exit is capped by pool WBNB (~$21.4M at $10B) and cannot realize blue-chip marks; external liquidity needed. |
 | Pre-created pool blocks Bootstrap.deploy | Bootstrap checks exact tick + sqrtPrice and reverts atomically on mismatch; deploy script preflights `Factory.getPool == 0` before broadcast; broadcast is 3 sequential txs → use private/MEV-protected RPC; attacker can still delay via pre-init, no wrong-price deployment; rehearsal pending. |
 | Wrong SwapRouter / NPM / WBNB config | Deploy script pins canonical BSC addresses and rejects SmartRouter; `validateConfig` checks exact sqrt/strike/range; Bootstrap/BurnEngine check code and pair/fee; no admin rescue if misconfigured. |
-| Founder EOA key loss / compromise | Founder address immutable in FounderPool/Lock; key loss locks founder pool (no recovery role/timelock; seed backup + hardware wallet required). Safe vaults: founder + 2 to 4 independent signers, threshold 2, founder-required Guard pending PR #10; no recovery timelock (founder loss freezes vaults). |
+| Founder EOA key loss / compromise | Founder address immutable in FounderPool/Lock; key loss locks founder pool (no recovery role/timelock; seed backup + hardware wallet required). Safe vaults: 3 to 5 owners (founder + 2 to 4 independent signers), threshold at least 2, founder-required Guard pending PR #10; no recovery timelock (Known Risk: founder loss freezes vaults; see PR #10 `docs/SAFE-GUARD.md`). |
 | Two independent signers collude | Planned Safe Guard founder-required blocks tx/owner changes without founder signature; founder still needs at least one independent signer. Guard is in PR #10, unaudited and unmerged. |
 | BP1 / FounderPool accounting | `sync()` before haircut; `x <= P`, `xT<=T`, `xK<=K`; invitations: unsolicited donations are ignored surplus (not ledger); tested/invariants. |
 | Rounding/dust | Floor divisions favor protocol/documented dust; 5M TSEA output cap can bind before 25% rule leaving WBNB idle; docs disclose actual-spend caveat. |

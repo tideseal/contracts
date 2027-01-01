@@ -4,7 +4,7 @@
 
 Framework start: [Multisig for Protocols overview](https://frameworks.securityalliance.org/multisig-for-protocols/overview/).
 
-Decided signer model: three Safes (OpsVault, BountyVault, CommunityVault), each owned by the founder plus 2 to 4 independent signers, threshold 2, founder signature required by the Safe Guard in [PR #10](https://github.com/tideseal/contracts/pull/10), no recovery timelock.
+Decided signer model: three Safes (OpsVault, BountyVault, CommunityVault), each with 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2 (higher allowed), founder signature required by the Safe Guard in [PR #10](https://github.com/tideseal/contracts/pull/10), no recovery timelock. Confirmed setup: Safe 1.5.0 SafeL2, official 1.5.0 CompatibilityFallbackHandler, delegatecall only to MultiSendCallOnly (Safe upgrades require removing the Guard first), one shared Guard for all three vaults.
 
 Status key:
 
@@ -20,10 +20,10 @@ Recruitment is unfinished, so most operational items are Gap.
 | Status | Count |
 |---|---:|
 | Met | 5 |
-| Partial | 41 |
+| Partial | 47 |
 | Gap | 60 |
-| N/A | 12 |
-| **Total** | **118** |
+| N/A | 11 |
+| **Total** | **123** |
 
 The Implementation Checklist rows repeat some earlier section items so administrators and signers can read that page as a standalone list. Counts include every table row in this file.
 
@@ -33,7 +33,7 @@ Source: [Key Takeaways](https://frameworks.securityalliance.org/multisig-for-pro
 
 | Item | Status | Evidence | Fix |
 |---|---|---|---|
-| Timelocks and on-chain guards | Partial | Guard designed in [PR #10](https://github.com/tideseal/contracts/pull/10); founder decided no recovery timelock | Merge and independently review the Guard before Safe creation. Record the no-timelock deviation in [INVENTORY.md](INVENTORY.md). A review delay would be a new founder decision. |
+| Timelocks and on-chain guards | Partial | Guard designed in [PR #10](https://github.com/tideseal/contracts/pull/10); founder decided no recovery timelock | Merge and independently review the Guard before Safe creation. Founder key loss with no recovery is a Known Risk; decide before the next audit. See PR #10 `docs/SAFE-GUARD.md`. |
 | Separate multisigs by function | Partial | Three vaults planned in [TOKENOMICS.md](../TOKENOMICS.md); core has no admin | Create the three Safes after signers and Guard are ready. |
 | Dedicated keys per multisig | Gap | No signers published | Require a distinct hardware-wallet address per Safe ([SIGNER-ONBOARDING.md](SIGNER-ONBOARDING.md)). |
 | Access-control inventory | Partial | Core permissions in [SECURITY.md](../SECURITY.md); Safe inventory template in [INVENTORY.md](INVENTORY.md) | Fill addresses after Safe creation. |
@@ -53,12 +53,12 @@ Source: [Planning & Classification](https://frameworks.securityalliance.org/mult
 |---|---|---|---|
 | Purpose and scope of each vault | Met | [TOKENOMICS.md](../TOKENOMICS.md), [SECURITY.md](../SECURITY.md) | Keep published if E2/E4 wording changes. |
 | Access-control inventory of privileged roles | Partial | [SECURITY.md](../SECURITY.md) table; [INVENTORY.md](INVENTORY.md) | Add live Safe addresses. |
-| Constraints and recovery assessed | Partial | No-timelock and founder-freeze documented in [THREAT-MODEL.md](../THREAT-MODEL.md) and [COMMUNICATION-AND-EMERGENCY.md](COMMUNICATION-AND-EMERGENCY.md) | Founder confirms the freeze trade-off in review. |
+| Constraints and recovery assessed | Partial | Known Risk recorded: founder key loss freezes vaults; no recovery code for now. See [THREAT-MODEL.md](../THREAT-MODEL.md), [COMMUNICATION-AND-EMERGENCY.md](COMMUNICATION-AND-EMERGENCY.md), and PR #10 `docs/SAFE-GUARD.md` | Decide recovery before the next audit. |
 | Stakeholders / independent signers identified | Gap | [Issue #7](https://github.com/tideseal/contracts/issues/7) open | Recruit 2 to 4 independent signers. |
 | Impact assessment | Partial | Draft classification in [INVENTORY.md](INVENTORY.md) | Revisit if vault balances grow. |
 | Operational assessment | Partial | Routine vault ops; no protocol pause | Confirm response windows with signers. |
 | Classification recorded | Partial | Draft only | Founder signs off before Safe creation. |
-| Threshold matched to classification | Partial | Threshold 2 decided; SEAL treasury examples are higher | Keep threshold 2 unless the founder changes the model. Document the deviation. |
+| Threshold matched to classification | Partial | Founder decided threshold at least 2, higher allowed. SEAL treasury examples are still higher than that minimum. | Record the chosen threshold on the inventory when Safes are created. |
 
 ## Setup and configuration
 
@@ -66,13 +66,17 @@ Source: [Setup & Configuration](https://frameworks.securityalliance.org/multisig
 
 | Item | Status | Evidence | Fix |
 |---|---|---|---|
-| Safes deployed with planned owners and threshold | Gap | Not deployed | Create Safe 1.5.0 vaults after recruitment and Guard review. |
+| Safes deployed with planned owners and threshold | Gap | Not deployed | Create Safe 1.5.0 SafeL2 vaults after recruitment and Guard review. |
 | Self-hosted or restricted Safe UI | Gap | Not set up | Optional for a zero-budget start; document if skipped. |
 | Delegated proposer | Gap | Address TBD | Create a non-owner proposer key. |
 | Modules and guards | Partial | `FounderGuard` in PR #10; unaudited; unmerged | Independent review of the Guard; install before funding. |
-| Guard owner-count matches decided model | Gap | PR #10 locks owners at 3..4; decided model allows founder + 4 independent signers (5 owners) | Founder decision: cap at 3 independent signers, or change the Guard. Code change is a recommendation only. |
+| Guard owner-count matches decided model | Partial | Founder resolved the cap: 3 to 5 owners. [PR #10](https://github.com/tideseal/contracts/pull/10) is being changed to allow up to 5 owners and a threshold >= 2 check. | Land the #10 Guard update, then review it. This docs PR does not edit #10. |
+| Safe 1.5.0 SafeL2 | Partial | Founder confirmed. PR #10 notes SafeL2 `0xEdd160fEBBD92E350D4D398fb636302fccd67C7e` | Create vaults as SafeL2 1.5.0 proxies. |
+| Official 1.5.0 CompatibilityFallbackHandler | Partial | Founder confirmed handler `0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4` | Keep that handler; Guard rejects a change after install. |
+| Delegatecall only to MultiSendCallOnly | Partial | Founder confirmed. Safe upgrades require removing the Guard first | Document the upgrade path in operations; do not upgrade a guarded Safe in place. |
+| One shared Guard for all three vaults | Partial | Founder confirmed one Guard deployment may serve OpsVault, BountyVault, and CommunityVault | Deploy one Guard and attach it to all three Safes. |
 | Allowance module | N/A | No DAO agent | Vaults are fee-share Safes, not a DAO treasury. |
-| Zodiac delay / timelock | Gap | Founder decided no recovery timelock | Keep the deviation documented unless the founder reverses it. |
+| Zodiac delay / timelock | Gap | Known Risk: founder decided no recovery timelock or recovery code for now | Decide before the next audit. See PR #10 `docs/SAFE-GUARD.md`. |
 | Practice on testnet | Gap | Not done | Rehearse create / sign / rotate on a test Safe. |
 | Low-value test transaction with every signer | Gap | No Safe | Run after creation, before fee funding. |
 | Nested Safes | N/A | Not planned | Keep owners as hardware-wallet EOAs. |
@@ -117,7 +121,7 @@ Source: [Use Case Specific Requirements](https://frameworks.securityalliance.org
 | Hot/cold treasury split | N/A | Fee-share vaults, not a large DAO treasury | Revisit if balances become large. |
 | On-chain spend constraints for E2/E4 | Partial | Policies documented; not enforced in contracts or Guard | Founder decision: keep off-chain, or add a later Guard/policy module. |
 | Protocol-upgrade timelock | N/A | Core contracts are immutable | — |
-| Timelock configuration | Gap | No recovery or review timelock by decision | Documented deviation. |
+| Timelock configuration | Gap | Known Risk: no recovery or review timelock; no recovery code for now | Decide before the next audit. |
 | Emergency-response multisig drills | N/A | No pause multisig | Use vault incident drills instead. |
 
 ## Joining, hardware, and seed
@@ -143,7 +147,7 @@ Sources: [Safe verification](https://frameworks.securityalliance.org/wallet-secu
 | Written verification runbook | Partial | [TX-VERIFICATION.md](TX-VERIFICATION.md) | Keep current with Safe 1.5.0 and BNB Chain. |
 | Hash match on hardware wallet | Partial | Procedure written; not practiced | Test-Safe rehearsal. |
 | Calldata decoding, including MultiSend | Partial | Procedure written | Practice a batch and an owner-change. |
-| Second-signer review | Partial | Required in runbook | Enforce once signers exist. Threshold 2 makes this the last check. |
+| Second-signer review | Partial | Required in runbook | Enforce once signers exist. At the minimum threshold this is the last check; a higher threshold needs more reviewers. |
 | Simulation | Partial | Required in runbook | Signers need a simulator account. |
 | Tool diversity (CLI and a second tool) | Gap | Not practiced | Use `safe-tx-hashes-util` / Safe hash CLI plus a second decoder. |
 | Address-book discipline | Gap | Inventory addresses TBD | Publish checksummed addresses. |
@@ -155,7 +159,7 @@ Sources: [Emergency Procedures](https://frameworks.securityalliance.org/multisig
 | Item | Status | Evidence | Fix |
 |---|---|---|---|
 | Key-compromise procedure | Partial | [COMMUNICATION-AND-EMERGENCY.md](COMMUNICATION-AND-EMERGENCY.md) | Drill after recruitment. |
-| Lost-access procedure | Partial | Same; founder loss freezes vaults | Founder seed backup is mandatory. |
+| Lost-access procedure | Partial | Same; Known Risk: founder loss freezes vaults | Founder seed backup is mandatory. Recovery decision before the next audit. |
 | Channel-compromise procedure | Partial | Same | Create backup channel first. |
 | Emergency notification template | Partial | Same | Fill Safe addresses when known. |
 | Emergency / channel drills | Gap | Not run | Run before funding. |
@@ -170,7 +174,7 @@ Sources: [Emergency Procedures](https://frameworks.securityalliance.org/multisig
 | Offboarding procedure | Partial | Written | Execute on first departure. |
 | Offboarding timeline | Partial | 14-day draft | Founder confirms. |
 | Signer rotation runbook | Partial | [COMMUNICATION-AND-EMERGENCY.md](COMMUNICATION-AND-EMERGENCY.md) | Rehearse on test Safe. Founder must sign. |
-| Threshold-change runbook | N/A | Threshold locked at 2 | PR #10 rejects other thresholds. |
+| Threshold-change runbook | Partial | Threshold at least 2; higher allowed | Record any increase on the inventory. A threshold below 2 stays out of policy. |
 | Token-transfer runbook | Partial | Covered by [TX-VERIFICATION.md](TX-VERIFICATION.md) | Add vault addresses when published. |
 | Emergency-pause runbook | N/A | Core has no pause | Do not invent a pause path. |
 
@@ -181,7 +185,7 @@ Source: [Implementation Checklist](https://frameworks.securityalliance.org/multi
 | Item | Status | Evidence | Fix |
 |---|---|---|---|
 | Classified with Planning & Classification | Partial | Draft in inventory | Founder confirmation. |
-| Thresholds selected from classification | Partial | Threshold 2 decided | Document SEAL deviation. |
+| Thresholds selected from classification | Partial | Threshold at least 2 decided; higher allowed | Record the live threshold when Safes exist. |
 | All signers identified and verified | Gap | Issue #7 open | Recruit and collect proofs. |
 | Multisig deployed with correct config | Gap | Not deployed | After Guard review. |
 | Required modules configured | Partial | Guard planned; allowance N/A | Install Guard and module Guard. |
@@ -220,28 +224,28 @@ Sources: [Secure Multisig Best Practices](https://frameworks.securityalliance.or
 |---|---|---|---|
 | Core contracts have no owner or upgrade path | Met | [SECURITY.md](../SECURITY.md), [AUDIT-SCOPE.md](../AUDIT-SCOPE.md) | Frozen audit candidate `fe5f56d`. |
 | Vault compromise cannot change core contracts | Met | FeeRouter immutables; Safes only receive fee shares | Publish Safe addresses before deploy. |
-| Minimum 3 owners | Partial | Decided: founder + 2 to 4 independent | Recruit at least 2 independent signers. |
+| Minimum 3 owners | Partial | Decided: 3 to 5 owners (founder + 2 to 4 independent) | Recruit at least 2 independent signers. |
 | Hardware wallets required | Partial | Written requirement | Enforce at onboarding. |
 | No modules/guards without review | Partial | Guard in PR #10 with written justification | Independent Guard review before use. |
 | Out-of-band verification for owner changes | Partial | Required in verification and emergency docs | Enforce in operations. |
 | Vulnerability disclosure path | Met | [SECURITY.md](../SECURITY.md) | — |
 | Independent audit of core or Guard | Gap | Not started | Gate 0. Do not describe either as audited. |
-| Safe Guard installed on live Safes | Gap | PR #10 open; no Safe | After review, install before funding. |
+| Safe Guard installed on live Safes | Gap | PR #10 open; no Safe | After review, install the shared Guard before funding. |
 | Published ownership map | Gap | Addresses TBD | Gate 0 exit item. |
+| Known Risk: founder key loss with no timelock or recovery | Gap | Founder recorded this as a Known Risk. No recovery code for now. See PR #10 `docs/SAFE-GUARD.md` | Decide before the next audit. Until then, founder seed backup is mandatory and vaults freeze if the founder key is lost. |
 
 ## Remaining gaps that need a founder decision or a code change
 
 Docs in this folder close procedure gaps only. These items stay open:
 
 1. **Recruit 2 to 4 independent signers** and publish addresses ([issue #7](https://github.com/tideseal/contracts/issues/7)).
-2. **PR #10 owner cap:** Guard allows 3..4 owners (founder + 2 or 3 independent). Decided model allows 4 independent signers. Choose the cap or change the Guard. This PR does not edit PR #10.
-3. **No recovery timelock / founder unavailability:** confirm the freeze trade-off, and require a tested founder seed backup.
-4. **Guard review:** PR #10 is unaudited. Safe creation should wait for review.
-5. **Safe 1.5.0 / fallback handler / MultiSendCallOnly / shared Guard:** confirm the open questions in PR #10.
-6. **Threshold 2 vs SEAL treasury examples:** confirm the deviation.
-7. **E2/E4 remain off-chain:** confirm no on-chain spend Guard for v1.
-8. **Channels, monitoring, drills, testnet rehearsal:** operational work after recruitment.
-9. **Independent audit:** still required before deployment. Nothing here is an audit.
+2. **Known Risk: founder key loss with no timelock or recovery.** Decide before the next audit. No recovery code for now. See [PR #10](https://github.com/tideseal/contracts/pull/10) `docs/SAFE-GUARD.md`.
+3. **Guard review and #10 update:** PR #10 is unaudited and is being changed to allow up to 5 owners and a threshold >= 2 check. Safe creation should wait for that update and review.
+4. **E2/E4 remain off-chain:** confirm no on-chain spend Guard for v1.
+5. **Channels, monitoring, drills, testnet rehearsal:** operational work after recruitment.
+6. **Independent audit:** still required before deployment. Nothing here is an audit.
+
+Resolved by the founder and removed from this list: owner cap (3 to 5 owners; #10 being updated), threshold minimum 2 with higher allowed, and Safe 1.5.0 SafeL2 / official CompatibilityFallbackHandler / MultiSendCallOnly-only delegatecall / one shared Guard.
 
 ## Related
 

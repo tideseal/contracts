@@ -39,7 +39,7 @@ Complete every box. A co-signer's message is not an independent source for an ad
 [ ] Domain hash matches this Safe
 [ ] Message hash matches the hardware wallet display, entire hash, not only the ends
 [ ] Second signer has independently reviewed the same fields
-[ ] Founder signature will be inside the first `threshold` signatures (threshold 2)
+[ ] Founder signature will be inside the first `threshold` signatures (threshold at least 2)
 ```
 
 ### 1. Propose
@@ -89,7 +89,7 @@ TIDESEAL vault calls that need extra review:
 
 - WBNB or token transfers (E2 pay, bounty, community);
 - E4 POL swaps and LP actions (OpsVault only, after Gate 1, under published E4 limits);
-- `addOwnerWithThreshold`, `removeOwner`, `swapOwner` (founder cannot be removed; threshold stays 2);
+- `addOwnerWithThreshold`, `removeOwner`, `swapOwner` (founder cannot be removed; threshold stays at least 2; owner count stays 3 to 5);
 - any Guard, module, or fallback-handler change (Guard removal must fail after installation).
 
 ### 4. Hardware wallet
@@ -103,7 +103,7 @@ Never approve a hash on a software wallet as a substitute for the hardware-walle
 
 ### 5. Second-signer review
 
-Threshold 2 means two signatures execute immediately. There is no recovery timelock and no public delay window.
+Threshold at least 2 means the required signatures execute immediately. There is no recovery timelock and no public delay window.
 
 - The second signer repeats steps 2–4. Copying the first signer's "looks good" is not a review.
 - For owner changes, Guard installation, and first-time recipients, confirm identity on a second channel (video call or a previously verified handle) in addition to the signed message.
@@ -125,7 +125,7 @@ After [PR #10](https://github.com/tideseal/contracts/pull/10) is installed:
 - `approveHash` from an independent owner does not satisfy the founder requirement.
 - Founder unavailability blocks every vault transaction, including rotation of a lost independent-signer key.
 
-Until the Guard is installed, a Safe is an ordinary threshold-2 wallet. Do not fund it in that window.
+Until the Guard is installed, a Safe is an ordinary multisig at its configured threshold. Do not fund it in that window.
 
 ## If the Safe UI is down
 

@@ -138,7 +138,7 @@ Known accepted residual: a spot push above the 60-minute TWAP can make the exact
 ## Trust boundaries
 
 - **Immutable core:** no admin/owner/upgrade; deployer only can call one-shot Bootstrap, helper only once; after deploy nobody can change parameters, fees, or vaults.
-- **Off-chain Safe vaults:** OpsVault/BountyVault/CommunityVault are separate Safe contracts receiving fixed WBNB shares; E2/E4 are Safe policies, not contract-enforced. Planned design: each Safe owned by the founder plus 2 to 4 independent signers, threshold 2, Founder Guard founder-required (pending PR #10); no recovery timelock; Guard unaudited and unmerged. See [docs/multisig](multisig/README.md).
+- **Off-chain Safe vaults:** OpsVault/BountyVault/CommunityVault are separate Safe contracts receiving fixed WBNB shares; E2/E4 are Safe policies, not contract-enforced. Planned design: each Safe has 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2, Founder Guard founder-required (pending PR #10); Safe 1.5.0 SafeL2; one shared Guard; no recovery timelock (Known Risk: founder key loss freezes vaults); Guard unaudited and unmerged. See [docs/multisig](multisig/README.md).
 - **Founder:** immutable EOA in FounderPool/FounderLock; claims directly without Safe or independent signers.
 - **External:** Pancake v3 pool/NPM/SwapRouter, WBNB; oracle cardinality grown post-deploy by permissionless keeper.
 

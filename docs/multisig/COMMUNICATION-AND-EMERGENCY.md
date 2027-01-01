@@ -6,10 +6,10 @@ Framework: [Communication Setup](https://frameworks.securityalliance.org/multisi
 
 ## Decided constraints
 
-- Threshold 2. Founder signature required on every transaction after the Guard in [PR #10](https://github.com/tideseal/contracts/pull/10) is installed.
+- Threshold at least 2 (higher allowed). Founder signature required on every transaction after the Guard in [PR #10](https://github.com/tideseal/contracts/pull/10) is installed.
 - No recovery timelock. There is no delayed review window and no backup admin.
 - Core contracts cannot be paused. Vault incidents cannot freeze `BurnEngine`, `FeeRouter`, or the LP.
-- Founder key loss **freezes all three vaults**. Independent signers cannot replace the founder, remove the Guard, or move vault funds.
+- Founder key loss is a **Known Risk**: all three vaults freeze. Independent signers cannot replace the founder, remove the Guard, or move vault funds. Decide before the next audit; no recovery code for now. See PR #10 `docs/SAFE-GUARD.md`.
 
 ## Channels (fill before Safe creation)
 
@@ -36,7 +36,7 @@ Vault operations are routine, not a protocol pause path.
 | Class | Target | Notes |
 |---|---|---|
 | Routine vault tx | 24–48 hours | Full verification |
-| Suspected key or channel compromise | Immediate notice; rotate as soon as founder + one independent signer can sign | Founder must be available |
+| Suspected key or channel compromise | Immediate notice; rotate as soon as the founder and enough independent signers meet the threshold | Founder must be available |
 | Founder unavailable | Vaults wait | No bypass |
 
 ## Incident notice template
@@ -50,7 +50,7 @@ Subject: [URGENT] TIDESEAL vault incident - [OpsVault|BountyVault|CommunityVault
 - Reporting signer:
 - Summary:
 - Actions taken:
-- Available signers (need founder + 1 independent):
+- Available signers (need founder + enough independent signers to meet the threshold):
 - Communication status:
 ```
 
@@ -61,7 +61,7 @@ Report suspected key compromise immediately on primary and backup channels. Use 
 1. Stop non-emergency vault transactions.
 2. Notify founder and other signers on both channels.
 3. Isolate the device. Do not reuse the compromised key.
-4. Create a new hardware-wallet address, prove ownership, and rotate with `swapOwner` / add+remove. Founder signature required. Threshold stays 2. Owner count stays inside the Guard limits.
+4. Create a new hardware-wallet address, prove ownership, and rotate with `swapOwner` / add+remove. Founder signature required. Threshold stays at least 2. Owner count stays 3 to 5.
 5. Update [INVENTORY.md](INVENTORY.md) and channel membership.
 6. Confirm the new signer can verify and sign a test transaction.
 
@@ -82,7 +82,7 @@ This is the main liveness trade-off of founder-required signing plus no recovery
 2. Notify the team on the backup channel.
 3. Verify identity by video call or another pre-arranged method.
 4. New hardware wallet, joining proof, founder + remaining independent signer rotate the owner.
-5. If fewer than one independent signer remains reachable, vaults cannot meet threshold 2 until a replacement is added. Adding an owner still needs the founder and one current independent signer.
+5. If too few independent signers remain reachable to meet the threshold with the founder, vaults cannot execute until a replacement is added. Adding an owner still needs the founder and enough current independent signers to meet the threshold.
 
 ## Communication-account compromise
 
@@ -95,16 +95,16 @@ This is the main liveness trade-off of founder-required signing plus no recovery
 
 Follow [SEAL signer rotation](https://frameworks.securityalliance.org/multisig-for-protocols/runbooks/signer-rotation/) with TIDESEAL limits:
 
-- Keep threshold 2.
+- Keep threshold at least 2. A higher threshold is allowed.
 - Keep the founder as an owner.
 - Keep at least 2 independent signers.
-- Do not exceed the Guard owner-count cap (PR #10 currently 4 owners total).
+- Keep 3 to 5 owners total. PR #10 is being updated so the Guard allows up to 5 owners.
 - New signer completes [SIGNER-ONBOARDING.md](SIGNER-ONBOARDING.md) first.
 - Verify the owner change on-chain, update the inventory, remove the departing signer from channels, and ask them to wipe local signing state.
 
 Target: complete a non-emergency removal within 14 days of the decision. Compromise rotations start immediately.
 
-Threshold changes away from 2 are out of policy. PR #10 rejects them.
+A threshold below 2 is out of policy. Raising the threshold above 2 is allowed and must be recorded on the inventory.
 
 ## Emergency pause
 
@@ -125,7 +125,7 @@ Record drill dates on [INVENTORY.md](INVENTORY.md) when they happen.
 
 | Choice | Benefit | Cost |
 |---|---|---|
-| Threshold 2 | Two people can operate a small vault | SEAL treasury examples use higher thresholds |
-| Founder signature required | Two independent signers cannot move funds alone | Founder is a liveness single point |
-| No recovery timelock | No delayed admin path and no timelock key to lose | Founder key loss freezes vaults; no public delay after signatures |
+| Threshold at least 2, higher allowed | Minimum of two signatures; a higher threshold can be set later | SEAL treasury examples still use higher default thresholds |
+| Founder signature required | Independent signers cannot move funds without the founder | Founder is a liveness single point |
+| No recovery timelock | No delayed admin path and no timelock key to lose | Known Risk: founder key loss freezes vaults; decide before the next audit; no recovery code for now |
 | Guard not yet merged or audited | Policy can still change before Safe creation | Safes must not be funded until Guard review and install |
