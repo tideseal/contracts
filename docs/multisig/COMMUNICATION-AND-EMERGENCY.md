@@ -98,7 +98,7 @@ Follow [SEAL signer rotation](https://frameworks.securityalliance.org/multisig-f
 - Keep threshold at least 2. A higher threshold is allowed.
 - Keep the founder as an owner.
 - Keep at least 2 independent signers.
-- Keep 3 to 5 owners total. PR #10 is being updated so the Guard allows up to 5 owners.
+- Keep 3 to 5 owners total. PR #10 now enforces 3 to 5 owners (founder + 2 to 4 independent signers) and threshold >= 2 (and <= owner count).
 - New signer completes [SIGNER-ONBOARDING.md](SIGNER-ONBOARDING.md) first.
 - Verify the owner change on-chain, update the inventory, remove the departing signer from channels, and ask them to wipe local signing state.
 

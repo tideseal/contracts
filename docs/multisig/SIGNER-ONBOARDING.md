@@ -14,7 +14,7 @@ Each of OpsVault, BountyVault, and CommunityVault is owned by:
 
 Independent signers review and co-sign vault transactions. They cannot move core-protocol funds, mint, pause, or upgrade contracts. They can, with the founder, move that vault's WBNB (and any later assets the vault holds).
 
-The decided owner cap is 5. PR #10 is being updated so the Guard allows up to 5 owners and a threshold >= 2 check. Recruitment may confirm up to 4 independent signers.
+The decided owner cap is 5. PR #10 now enforces 3 to 5 owners (founder + 2 to 4 independent signers) and threshold >= 2 (and <= owner count). Recruitment may confirm up to 4 independent signers.
 
 ## Independence criteria
 

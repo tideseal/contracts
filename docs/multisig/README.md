@@ -16,7 +16,7 @@ Each Safe has **3 to 5 owners** (**the founder plus 2 to 4 independent signers**
 
 That model is the source of truth. Older docs that said 2-of-3 are outdated.
 
-Confirmed Safe setup: Safe 1.5.0 SafeL2, the official 1.5.0 CompatibilityFallbackHandler, delegatecall only to MultiSendCallOnly (a Safe upgrade requires removing the Guard first), and one shared Guard for all three vaults. PR #10 is being updated so the Guard allows up to 5 owners and a threshold >= 2 check. The Guard remains unaudited and unmerged. See [SEAL-GAP-ANALYSIS.md](SEAL-GAP-ANALYSIS.md).
+Confirmed Safe setup: Safe 1.5.0 SafeL2, the official 1.5.0 CompatibilityFallbackHandler, delegatecall only to MultiSendCallOnly (a Safe upgrade requires removing the Guard first), and one shared Guard for all three vaults. PR #10 now enforces 3 to 5 owners (founder + 2 to 4 independent signers) and threshold >= 2 (and <= owner count). The Guard remains unaudited and unmerged. See [SEAL-GAP-ANALYSIS.md](SEAL-GAP-ANALYSIS.md).
 
 ## Documents
 

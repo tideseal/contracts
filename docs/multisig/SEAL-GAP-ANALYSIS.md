@@ -19,8 +19,8 @@ Recruitment is unfinished, so most operational items are Gap.
 
 | Status | Count |
 |---|---:|
-| Met | 5 |
-| Partial | 47 |
+| Met | 6 |
+| Partial | 46 |
 | Gap | 60 |
 | N/A | 11 |
 | **Total** | **123** |
@@ -70,7 +70,7 @@ Source: [Setup & Configuration](https://frameworks.securityalliance.org/multisig
 | Self-hosted or restricted Safe UI | Gap | Not set up | Optional for a zero-budget start; document if skipped. |
 | Delegated proposer | Gap | Address TBD | Create a non-owner proposer key. |
 | Modules and guards | Partial | `FounderGuard` in PR #10; unaudited; unmerged | Independent review of the Guard; install before funding. |
-| Guard owner-count matches decided model | Partial | Founder resolved the cap: 3 to 5 owners. [PR #10](https://github.com/tideseal/contracts/pull/10) is being changed to allow up to 5 owners and a threshold >= 2 check. | Land the #10 Guard update, then review it. This docs PR does not edit #10. |
+| Guard owner-count matches decided model | Met | [PR #10](https://github.com/tideseal/contracts/pull/10) now enforces 3 to 5 owners (founder + 2 to 4 independent signers) and threshold >= 2 (and <= owner count). | Review the Guard before Safe creation. This docs PR does not edit #10. |
 | Safe 1.5.0 SafeL2 | Partial | Founder confirmed. PR #10 notes SafeL2 `0xEdd160fEBBD92E350D4D398fb636302fccd67C7e` | Create vaults as SafeL2 1.5.0 proxies. |
 | Official 1.5.0 CompatibilityFallbackHandler | Partial | Founder confirmed handler `0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4` | Keep that handler; Guard rejects a change after install. |
 | Delegatecall only to MultiSendCallOnly | Partial | Founder confirmed. Safe upgrades require removing the Guard first | Document the upgrade path in operations; do not upgrade a guarded Safe in place. |
@@ -240,12 +240,12 @@ Docs in this folder close procedure gaps only. These items stay open:
 
 1. **Recruit 2 to 4 independent signers** and publish addresses ([issue #7](https://github.com/tideseal/contracts/issues/7)).
 2. **Known Risk: founder key loss with no timelock or recovery.** Decide before the next audit. No recovery code for now. See [PR #10](https://github.com/tideseal/contracts/pull/10) `docs/SAFE-GUARD.md`.
-3. **Guard review and #10 update:** PR #10 is unaudited and is being changed to allow up to 5 owners and a threshold >= 2 check. Safe creation should wait for that update and review.
+3. **Guard review:** PR #10 now enforces 3 to 5 owners (founder + 2 to 4 independent signers) and threshold >= 2 (and <= owner count). The Guard is still unaudited and unmerged. Safe creation should wait for that review.
 4. **E2/E4 remain off-chain:** confirm no on-chain spend Guard for v1.
 5. **Channels, monitoring, drills, testnet rehearsal:** operational work after recruitment.
 6. **Independent audit:** still required before deployment. Nothing here is an audit.
 
-Resolved by the founder and removed from this list: owner cap (3 to 5 owners; #10 being updated), threshold minimum 2 with higher allowed, and Safe 1.5.0 SafeL2 / official CompatibilityFallbackHandler / MultiSendCallOnly-only delegatecall / one shared Guard.
+Resolved by the founder and removed from this list: owner cap (3 to 5 owners; PR #10 now enforces 3 to 5 owners and threshold >= 2 and <= owner count), threshold minimum 2 with higher allowed, and Safe 1.5.0 SafeL2 / official CompatibilityFallbackHandler / MultiSendCallOnly-only delegatecall / one shared Guard.
 
 ## Related
 
