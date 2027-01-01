@@ -40,6 +40,7 @@ contract FounderGuardTest is SafeTestLib {
         assertEq(safe.VERSION(), "1.5.0");
         assertEq(safe.getThreshold(), 2);
         assertTrue(safe.isOwner(founder));
+        assertEq(_singletonOf(address(safe)), SAFE_L2);
     }
 
     function test_PaymentSucceedsWithFounderAndOneOwner() public {
@@ -369,17 +370,41 @@ contract FounderGuardTest is SafeTestLib {
         assertTrue(safe.isOwner(founder));
     }
 
-    function test_ThresholdChangeReverts() public {
+    function test_ThresholdOneRevertsAndThresholdTwoAndThreeSucceed() public {
         _execExpectRevert(
             safe, address(safe), 0, abi.encodeWithSignature("changeThreshold(uint256)", 1), 0, _signersFounderAndA()
         );
-        _execExpectRevert(
-            safe, address(safe), 0, abi.encodeWithSignature("changeThreshold(uint256)", 3), 0, _signersFounderAndA()
-        );
         assertEq(safe.getThreshold(), 2);
+
+        _exec(safe, address(safe), 0, abi.encodeWithSignature("changeThreshold(uint256)", 2), 0, _signersFounderAndA());
+        assertEq(safe.getThreshold(), 2);
+
+        _exec(safe, address(safe), 0, abi.encodeWithSignature("changeThreshold(uint256)", 3), 0, _signersFounderAndA());
+        assertEq(safe.getThreshold(), 3);
+
+        address payable recipient = payable(makeAddr("threshold-3"));
+        _execExpectRevert(safe, recipient, 0.1 ether, "", 0, _signersFounderAndA());
+        uint256[] memory three = new uint256[](3);
+        three[0] = founderPk;
+        three[1] = ownerAPk;
+        three[2] = ownerBPk;
+        _sortPks(three);
+        _exec(safe, recipient, 0.1 ether, "", 0, three);
+        assertEq(recipient.balance, 0.1 ether);
+        guard.assertSafeConfig(address(safe));
     }
 
-    function test_AddFourthOwnerSucceedsAndFifthReverts() public {
+    function test_OwnerCountBoundariesTwoThreeFiveAndSix() public {
+        // 3 owners is the setup default and is accepted.
+        assertEq(safe.getOwners().length, 3);
+        guard.assertSafeConfig(address(safe));
+
+        // 2 owners cannot satisfy the vault policy, even before the guard is installed.
+        ISafeLike twoOwnerSafe = _deploySafeWithOwners(_ownersOf(2), 2, 21);
+        vm.expectRevert(FounderGuard.InvalidOwnerCount.selector);
+        guard.assertSafeConfig(address(twoOwnerSafe));
+
+        // Expand from 3 to 5. The fifth owner is allowed; the sixth is not.
         _exec(
             safe,
             address(safe),
@@ -388,17 +413,60 @@ contract FounderGuardTest is SafeTestLib {
             0,
             _signersFounderAndA()
         );
-        assertEq(safe.getOwners().length, 4);
-        address fifth = makeAddr("fifth");
+        address ownerD = vm.addr(0xE11E);
+        _exec(
+            safe,
+            address(safe),
+            0,
+            abi.encodeWithSignature("addOwnerWithThreshold(address,uint256)", ownerD, 2),
+            0,
+            _signersFounderAndA()
+        );
+        assertEq(safe.getOwners().length, 5);
+        guard.assertSafeConfig(address(safe));
+
+        address ownerE = vm.addr(0xF11E);
         _execExpectRevert(
             safe,
             address(safe),
             0,
-            abi.encodeWithSignature("addOwnerWithThreshold(address,uint256)", fifth, 2),
+            abi.encodeWithSignature("addOwnerWithThreshold(address,uint256)", ownerE, 2),
             0,
             _signersFounderAndA()
         );
-        assertEq(safe.getOwners().length, 4);
+        assertEq(safe.getOwners().length, 5);
+
+        address[] memory sixOwners = new address[](6);
+        sixOwners[0] = founder;
+        sixOwners[1] = ownerA;
+        sixOwners[2] = ownerB;
+        sixOwners[3] = ownerC;
+        sixOwners[4] = vm.addr(0xE11E);
+        sixOwners[5] = vm.addr(0xF11E);
+        ISafeLike sixOwnerSafe = _deploySafeWithOwners(sixOwners, 2, 26);
+        // Both guard installs stay unguarded only when the module guard is set before setGuard.
+        // The six-owner setup is otherwise a normal threshold-2 Safe, so founder + ownerA can sign.
+        _exec(
+            sixOwnerSafe,
+            address(sixOwnerSafe),
+            0,
+            abi.encodeWithSignature("setModuleGuard(address)", address(guard)),
+            0,
+            _signersFounderAndA()
+        );
+        _exec(
+            sixOwnerSafe,
+            address(sixOwnerSafe),
+            0,
+            abi.encodeWithSignature("setGuard(address)", address(guard)),
+            0,
+            _signersFounderAndA()
+        );
+        vm.expectRevert(FounderGuard.InvalidOwnerCount.selector);
+        guard.assertSafeConfig(address(sixOwnerSafe));
+        address payable recipient = payable(makeAddr("six-owner"));
+        vm.deal(address(sixOwnerSafe), 1 ether);
+        _execExpectRevert(sixOwnerSafe, recipient, 0.1 ether, "", 0, _signersFounderAndA());
     }
 
     function test_RemoveOwnerBelowMinimumReverts() public {
@@ -448,6 +516,39 @@ contract FounderGuardTest is SafeTestLib {
         );
         _exec(fresh, recipient, 1 ether, "", 0, _signersFounderAndA());
         assertEq(recipient.balance, 1 ether);
+    }
+
+    function _singletonOf(address proxy) internal view returns (address) {
+        return address(uint160(uint256(vm.load(proxy, bytes32(0)))));
+    }
+
+    function _ownersOf(uint256 count) internal view returns (address[] memory owners) {
+        owners = new address[](count);
+        owners[0] = founder;
+        for (uint256 i = 1; i < count; ++i) {
+            owners[i] = vm.addr(0x1000 + i);
+        }
+    }
+
+    function _deploySafeWithOwners(address[] memory owners, uint256 threshold, uint256 salt)
+        internal
+        returns (ISafeLike deployed)
+    {
+        bytes memory initializer = abi.encodeCall(
+            ISafeLike.setup,
+            (owners, threshold, address(0), bytes(""), FALLBACK_HANDLER, address(0), 0, payable(address(0)))
+        );
+        deployed = ISafeLike(_create(initializer, salt));
+    }
+
+    function _sortPks(uint256[] memory pks) internal pure {
+        for (uint256 i = 0; i < pks.length; ++i) {
+            for (uint256 j = i + 1; j < pks.length; ++j) {
+                if (vm.addr(pks[j]) < vm.addr(pks[i])) {
+                    (pks[i], pks[j]) = (pks[j], pks[i]);
+                }
+            }
+        }
     }
 
     function _prevOwner(address owner) internal view returns (address) {

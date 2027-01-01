@@ -28,12 +28,12 @@ contract FounderGuard {
     /// @notice ERC-165 interface id.
     bytes4 public constant ERC165_INTERFACE_ID = 0x01ffc9a7;
 
-    /// @notice Required Safe threshold. Matches the founder-approved vault design.
-    uint256 public constant REQUIRED_THRESHOLD = 2;
+    /// @notice Minimum Safe threshold. Higher thresholds are allowed up to the owner count.
+    uint256 public constant MIN_THRESHOLD = 2;
     /// @notice Minimum owners: founder plus two independent owners.
     uint256 public constant MIN_OWNERS = 3;
-    /// @notice Maximum owners: founder plus up to three independent owners.
-    uint256 public constant MAX_OWNERS = 4;
+    /// @notice Maximum owners: founder plus up to four independent owners.
+    uint256 public constant MAX_OWNERS = 5;
 
     /// @notice Canonical Safe 1.5.0 MultiSendCallOnly. The only delegatecall target allowed.
     /// @dev Safe{Wallet} batches via delegatecall to this library. The library itself rejects nested
@@ -190,8 +190,9 @@ contract FounderGuard {
 
     function _requireSafeShape(address safe) internal view {
         if (safe.code.length == 0) revert NotSafe();
-        if (ISafeGuardTarget(safe).getThreshold() != REQUIRED_THRESHOLD) revert InvalidThreshold();
+        uint256 threshold = ISafeGuardTarget(safe).getThreshold();
         uint256 ownerCount = ISafeGuardTarget(safe).getOwners().length;
+        if (threshold < MIN_THRESHOLD || threshold > ownerCount) revert InvalidThreshold();
         if (ownerCount < MIN_OWNERS || ownerCount > MAX_OWNERS) revert InvalidOwnerCount();
         if (!ISafeGuardTarget(safe).isOwner(founder)) revert FounderNotOwner();
     }
@@ -225,7 +226,7 @@ contract FounderGuard {
         if (selector == SELECTOR_CHANGE_THRESHOLD) {
             if (data.length < 36) revert ThresholdChangeForbidden();
             uint256 newThreshold = abi.decode(_slice(data, 4), (uint256));
-            if (newThreshold != REQUIRED_THRESHOLD) revert ThresholdChangeForbidden();
+            if (newThreshold < MIN_THRESHOLD) revert ThresholdChangeForbidden();
         }
         if (selector == SELECTOR_SWAP_OWNER) {
             if (data.length < 100) revert FounderRemovalForbidden();
@@ -236,13 +237,13 @@ contract FounderGuard {
             if (data.length < 100) revert FounderRemovalForbidden();
             (, address owner, uint256 newThreshold) = abi.decode(_slice(data, 4), (address, address, uint256));
             if (owner == founder) revert FounderRemovalForbidden();
-            if (newThreshold != REQUIRED_THRESHOLD) revert ThresholdChangeForbidden();
+            if (newThreshold < MIN_THRESHOLD) revert ThresholdChangeForbidden();
             if (ISafeGuardTarget(safe).getOwners().length - 1 < MIN_OWNERS) revert OwnerCountChangeForbidden();
         }
         if (selector == SELECTOR_ADD_OWNER) {
             if (data.length < 68) revert OwnerCountChangeForbidden();
             (, uint256 newThreshold) = abi.decode(_slice(data, 4), (address, uint256));
-            if (newThreshold != REQUIRED_THRESHOLD) revert ThresholdChangeForbidden();
+            if (newThreshold < MIN_THRESHOLD) revert ThresholdChangeForbidden();
             if (ISafeGuardTarget(safe).getOwners().length + 1 > MAX_OWNERS) revert OwnerCountChangeForbidden();
         }
     }

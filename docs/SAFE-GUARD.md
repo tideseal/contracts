@@ -8,7 +8,7 @@ This document is the behaviour and threat model for the guard. It does not chang
 
 TIDESEAL docs did not pin a Safe version. The guard targets **Safe smart account 1.5.0**, the current Safe release deployed on BNB Chain (chain id 56) and the version Safe{Wallet} creates for new Safes.
 
-On BNB Chain, Safe{Wallet} and the Safe protocol kit use the **SafeL2** singleton by default. The L1 `Safe` singleton is also deployed and uses the same guard hooks.
+Founder decision, 1 January 2027: all three vaults use **Safe 1.5.0 SafeL2**. The L1 `Safe` singleton is also deployed and uses the same guard hooks. Tests keep a singleton check that a vault proxy points at the SafeL2 implementation, and a separate check that the L1 singleton remains guarded if it is used.
 
 | Contract | Address |
 |---|---|
@@ -24,12 +24,13 @@ Safe 1.4.1 remains deployed and is not the target. A 1.4.1 Safe has no module gu
 
 Three Safe vaults receive the non-burn WBNB share: OpsVault, BountyVault, and CommunityVault. Each vault:
 
-- has the founder plus at least 2 independent owners, and may expand to 4 owners total;
-- uses threshold 2;
+- is a Safe 1.5.0 SafeL2 proxy;
+- has the founder plus 2 to 4 independent owners, so the owner count is 3 to 5;
+- uses a threshold of at least 2; a higher threshold is allowed up to the owner count;
 - uses this guard so the founder signature is required on every transaction, including owner changes;
 - has no recovery timelock.
 
-One `FounderGuard` deployment can be attached to all three Safes, because the founder address is the only immutable policy input. Independence of the other owners is an off-chain requirement. The guard can count owners; it cannot prove they are independent people.
+Founder decision, 1 January 2027: one shared `FounderGuard` deployment is attached to all three Safes. The founder address is the only immutable policy input. Independence of the other owners is an off-chain requirement. The guard can count owners; it cannot prove they are independent people.
 
 Off-chain policies E2 and E4 stay off-chain. The guard does not enforce spending caps, invoices, POL limits, or epoch blackout windows.
 
@@ -39,10 +40,10 @@ Off-chain policies E2 and E4 stay off-chain. The guard does not enforce spending
 
 On every `execTransaction`, Safe 1.5.0 verifies signatures first and then calls `checkTransaction`. The guard requires:
 
-1. The Safe threshold is 2, the owner count is 3 or 4, and the founder is still an owner.
+1. The Safe threshold is at least 2 and no greater than the owner count, the owner count is 3 to 5, and the founder is still an owner.
 2. The operation is `CALL`, or `DELEGATECALL` only to canonical MultiSendCallOnly 1.5.0.
-3. The founder is one of the first `threshold` signatures. Safe ignores signatures past the threshold, so a founder signature appended after two independent-owner signatures does not count.
-4. A direct self-call cannot remove or replace the guard, enable a module, change the fallback handler, remove or swap out the founder, change the threshold away from 2, or move the owner count outside 3..4.
+3. The founder is one of the first `threshold` signatures. Safe ignores signatures past the threshold, so a founder signature appended after the other threshold signatures does not count.
+4. A direct self-call cannot remove or replace the guard, enable a module, change the fallback handler, remove or swap out the founder, lower the threshold below 2, or move the owner count outside 3..5.
 
 After execution, `checkAfterExecution` re-reads Safe storage and requires:
 
@@ -85,24 +86,24 @@ The founder may be an EOA or an ERC-1271 contract. The planned TIDESEAL founder 
 | MultiSendCallOnly batch that calls `setGuard(0)` or swaps out the founder | Inner calls can run, then the post-check reverts the whole Safe transaction. |
 | `setFallbackHandler` to an arbitrary handler | Rejected. The vault must keep the canonical 1.5.0 CompatibilityFallbackHandler. Safe 1.5.0 fallback uses `CALL`, so a handler cannot rewrite Safe storage, but an arbitrary handler is still locked out. |
 | `swapOwner` or `removeOwner` removing the founder | Rejected in the pre-check and by the post-check. |
-| `changeThreshold` away from 2 | Rejected. |
-| Owner count below 3 or above 4 | Rejected. |
-| Safe implementation upgrade | Standard Safe upgrades use delegatecall to a migration contract. That delegatecall is rejected, so the singleton stays on the installed 1.5.0 implementation. |
+| `changeThreshold` below 2 | Rejected. Threshold 2 and any higher threshold up to the owner count are allowed. |
+| Owner count below 3 or above 5 | Rejected. |
+| Safe implementation upgrade | Standard Safe upgrades use delegatecall to a migration contract. That delegatecall is rejected while this guard is installed. Founder decision, 1 January 2027: upgrading the Safe means removing the guard first. The guard itself provides no removal path, so removal is not possible through a guarded transaction. |
 | E2 / E4 policy breach | Not enforced. Those rules remain off-chain Safe policy. |
 
-## Liveness risk
+## Known risk: founder key loss
 
-There is no recovery timelock and no backup admin. The founder signature is required on every transaction, including owner rotation.
+**Known risk, to be decided before the next audit.** There is no recovery timelock and no backup admin. The founder signature is required on every transaction, including owner rotation.
 
-If the founder key is lost, all three Safes freeze. Independent owners cannot move funds, replace the founder, remove the guard, or install a recovery module. If the founder key is compromised, the founder still needs one independent owner to reach threshold 2, but the founder can approve any transaction that one independent owner also signs.
+If the founder key is lost, all three vaults freeze: OpsVault, BountyVault, and CommunityVault. Independent owners cannot move funds, replace the founder, remove the guard, or install a recovery module. If the founder key is compromised, the founder still needs enough independent owners to reach the current threshold, but the founder can approve any transaction that the other required owners also sign.
 
-Seed backup and hardware-wallet custody of the founder key are operational requirements. This guard does not add a recovery mechanism.
+Seed backup and hardware-wallet custody of the founder key are operational requirements. This guard does not add recovery code. Whether to add a recovery path is undecided and must be settled before the next audit.
 
 ## Setup order
 
 Do this before any vault receives funds:
 
-1. Create the Safe 1.5.0 proxy from the official factory, with the founder and at least two other owners, threshold 2, and fallback handler `0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4`. Do not pass a setup delegatecall that enables modules.
+1. Create the Safe 1.5.0 SafeL2 proxy from the official factory, with the founder and 2 to 4 other owners, threshold at least 2, and fallback handler `0x3EfCBb83A4A7AfcB4F68D501E2c2203a38be77f4`. Confirm the proxy singleton is `0xEdd160fEBBD92E350D4D398fb636302fccd67C7e`. Do not pass a setup delegatecall that enables modules.
 2. Confirm `getModulesPaginated` is empty.
 3. Execute `setModuleGuard(guard)` and `setGuard(guard)`. The `setGuard` transaction is not checked by the guard. If the module guard is installed after `setGuard`, that `setModuleGuard` transaction must include the founder signature, and it is the only allowed module-guard change.
 4. Call `assertSafeConfig(safe)` and confirm it does not revert.
@@ -122,9 +123,9 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-dataseed.binance.org \
 
 Recorded on 1 January 2027:
 
-- Local Safe guard suite: 32 unit tests, 2 fuzz tests at 512 runs, and 1 invariant suite with 2 invariant functions. `forge test --match-path "test/safe/*"` passed.
+- Local Safe guard suite: 32 unit tests, 4 fuzz tests at 512 runs, and 1 invariant suite with 2 invariant functions. The boundary coverage includes owner counts 2, 3, 5, and 6 and thresholds 1, 2, and 3. `forge test --match-path "test/safe/*"` passed 37 tests.
 - BSC fork suite: 5 tests passed against the live SafeL2 singleton, Safe singleton, and proxy factory.
-- Full `forge test` without fork env: existing core tests plus the new local guard tests passed; fork tests skipped.
+- Full `forge test` without fork env: **191 passed, 0 failed, 6 skipped**.
 
 ## Slither
 
@@ -138,10 +139,11 @@ Slither 0.11.6 was run on `src/safe/FounderGuard.sol` with `--exclude-dependenci
 
 No High or Medium impact finding was reported for the guard. This is not an audit.
 
-## Open questions for the founder
+## Founder decisions (1 January 2027)
 
-1. Confirm new vaults should be Safe 1.5.0 SafeL2 proxies, which is the Safe{Wallet} default on BNB Chain, rather than 1.4.1 or the L1 Safe singleton.
-2. Confirm the fallback handler must stay the canonical 1.5.0 CompatibilityFallbackHandler.
-3. Confirm delegatecall stays limited to MultiSendCallOnly, which also blocks the usual Safe singleton upgrade path.
-4. Confirm the guard should freeze threshold at 2 and owner count at 3..4, rather than only requiring the founder signature.
-5. Confirm one guard deployment may be shared by all three vaults.
+1. All three vaults use Safe 1.5.0 SafeL2. The L1 singleton check stays in the tests.
+2. The fallback handler stays locked to the official Safe 1.5.0 CompatibilityFallbackHandler.
+3. Delegatecall is allowed only to the official MultiSendCallOnly. Upgrading the Safe means removing the guard first.
+4. Owner count is locked at 3 to 5. Threshold is locked at 2 or higher.
+5. One shared guard contract is used for all three vaults.
+6. Founder key loss remains a known risk with no timelock or recovery. It must be decided before the next audit. No recovery code is included now.

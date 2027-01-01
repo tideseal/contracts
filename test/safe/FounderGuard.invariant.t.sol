@@ -105,11 +105,12 @@ contract FounderGuardInvariantTest is SafeTestLib {
 
     function invariant_GuardConfigurationHolds() public view {
         guard.assertSafeConfig(address(safe));
-        assertEq(safe.getThreshold(), 2);
+        assertGe(safe.getThreshold(), 2);
+        assertLe(safe.getThreshold(), safe.getOwners().length);
         assertTrue(safe.isOwner(founder));
         uint256 owners = safe.getOwners().length;
         assertGe(owners, 3);
-        assertLe(owners, 4);
+        assertLe(owners, 5);
         assertEq(_guardOf(address(safe)), address(guard));
     }
 
@@ -149,5 +150,58 @@ contract FounderGuardFuzzTest is SafeTestLib {
         vm.assume(target.code.length == 0 || target != address(safe));
         _execExpectRevert(safe, target, 0, "", 1, _signersFounderAndA());
         guard.assertSafeConfig(address(safe));
+    }
+
+    function testFuzz_ThresholdAtLeastTwo(uint8 newThreshold) public {
+        if (newThreshold < 2 || newThreshold > 3) {
+            _execExpectRevert(
+                safe,
+                address(safe),
+                0,
+                abi.encodeWithSignature("changeThreshold(uint256)", uint256(newThreshold)),
+                0,
+                _signersFounderAndA()
+            );
+            assertEq(safe.getThreshold(), 2);
+        } else {
+            _exec(
+                safe,
+                address(safe),
+                0,
+                abi.encodeWithSignature("changeThreshold(uint256)", uint256(newThreshold)),
+                0,
+                _signersFounderAndA()
+            );
+            assertEq(safe.getThreshold(), newThreshold);
+        }
+        guard.assertSafeConfig(address(safe));
+    }
+
+    function testFuzz_OwnerCountMustStayWithinThreeToFive(uint8 ownerCount) public {
+        ownerCount = uint8(bound(ownerCount, 2, 6));
+        address[] memory owners = new address[](ownerCount);
+        owners[0] = founder;
+        for (uint256 i = 1; i < ownerCount; ++i) {
+            owners[i] = vm.addr(0x2000 + i);
+        }
+        bytes memory initializer = abi.encodeCall(
+            ISafeLike.setup, (owners, 2, address(0), bytes(""), FALLBACK_HANDLER, address(0), 0, payable(address(0)))
+        );
+        (bool ok, bytes memory ret) = FACTORY.call(
+            abi.encodeWithSignature(
+                "createProxyWithNonce(address,bytes,uint256)", SAFE_L2, initializer, uint256(ownerCount) + 100
+            )
+        );
+        require(ok, "create");
+        ISafeLike candidate = ISafeLike(abi.decode(ret, (address)));
+        if (ownerCount < 3 || ownerCount > 5) {
+            vm.expectRevert(FounderGuard.InvalidOwnerCount.selector);
+            guard.assertSafeConfig(address(candidate));
+        } else {
+            // Owner count is inside the policy. Guard slots are still empty, so the config
+            // check fails on the missing guard rather than on the owner count.
+            vm.expectRevert(FounderGuard.GuardNotSet.selector);
+            guard.assertSafeConfig(address(candidate));
+        }
     }
 }
