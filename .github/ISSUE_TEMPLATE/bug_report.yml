@@ -1,0 +1,41 @@
+name: Bug report
+description: Report a non-sensitive bug in tests, docs, CI, or tooling.
+title: "bug: "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        This project is not independently audited, not deployed, and has no token or presale.
+        **Do not** file exploitable or sensitive bugs here. Use [private vulnerability reporting](https://github.com/tideseal/contracts/security/advisories/new) and [SECURITY.md](https://github.com/tideseal/contracts/blob/main/SECURITY.md).
+  - type: textarea
+    id: summary
+    attributes:
+      label: Summary
+      description: What went wrong?
+    validations:
+      required: true
+  - type: input
+    id: commit
+    attributes:
+      label: Commit
+      description: Commit hash you ran.
+      placeholder: fe5f56d
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Reproduction
+      description: Commands, test names, and expected vs actual results.
+      render: bash
+    validations:
+      required: true
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Foundry version, OS, and whether fork tests were enabled.
+      placeholder: forge 1.11.0, Ubuntu 24.04, fork tests skipped
+    validations:
+      required: true
