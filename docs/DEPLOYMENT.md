@@ -152,7 +152,7 @@ forge script script/Deploy.s.sol:Deploy --rpc-url $PRIVATE_BSC_RPC --account dep
 
 Signing material comes only from the Foundry CLI/wallet (`--ledger`, `--trezor`, `--account`, or `--private-key` supplied at run time from the clean signing machine's environment). Never hardcode a key, commit a key, or place a key in `.env` files or Codespaces. `--private-key` is the least preferred option; keep it out of shell history and process listings. Always pass `--sender $DEPLOYER` explicitly so the script caller (`msg.sender`), predicted addresses, and broadcast sender are the same address.
 
-> **Multi-transaction warning / front-run mitigation.** `forge script --broadcast` sends **three sequential transactions** from the deployer: (1) deploy `Bootstrap`, (2) deploy `BurnEngineDeployer(address(bootstrap))`, (3) call `Bootstrap.deploy(cfg)`. The three transactions are not atomic as a group. For front-run protection, use a private / MEV-protected BSC RPC endpoint or an atomic orchestration (for example a deployer-controlled bundle), and do not reuse the deployer key concurrently. If the deployer nonce changes between simulation and broadcast, the predicted-address check aborts the simulation; if the nonce changes after simulation, Bootstrap lands at a different address than predicted and `Bootstrap.deploy` reverts `AddressMismatch` (the first two transactions only leave an unused Bootstrap and helper; no protocol contract is usable). Re-simulate from the new nonce; never send the three transactions by hand.
+> **Multi-transaction warning / front-run mitigation.** `forge script --broadcast` sends **three sequential transactions** from the deployer: (1) deploy `Bootstrap`, (2) deploy `BurnEngineDeployer(address(bootstrap))`, (3) call `Bootstrap.deploy(cfg)`. The three transactions are not atomic as a group. For front-run protection, use a private / MEV-protected BSC RPC endpoint or an atomic orchestration (for example a deployer-controlled bundle), and do not reuse the deployer key concurrently. If the deployer nonce changes between simulation and broadcast, the predicted-address check aborts the simulation; if the nonce changes after simulation, Bootstrap lands at a different address than predicted and `Bootstrap.deploy` reverts `AddressMismatch` (the first two transactions only leave an unused Bootstrap and helper; no protocol contract is usable). A pool created for the predicted TSEA/WBNB/2500 pair between tx 2 and tx 3 makes tx 3 revert `PoolTickMismatch` / `PoolPriceMismatch` and roll back; the predicted TSEA address is then poisoned by that pool, so re-simulate from a new nonce rather than retrying the same Bootstrap. Re-simulate from the new nonce; never send the three transactions by hand.
 
 What the script does, in order:
 
@@ -205,7 +205,7 @@ Target and measurements on a real BSC fork / public RPC:
 | Target `observationCardinalityNext` | 16,000 |
 | Chunk size | 500 slots |
 | Number of chunks | 32 |
-| Gas for first 500-slot chunk (fork test) | 11,155,617 |
+| Gas for first 500-slot chunk (fork test at `eafd1d2`, active $10B range) | 11,692,840 |
 | Keeper dry-run gas estimate for 500 slots | 11,240,932 |
 | Total gas estimate for 32 chunks | 359,709,824 |
 | BSC per-transaction safety cap in keeper | 20,000,000 gas (`--max-gas`) |
@@ -279,7 +279,7 @@ forge script script/Deploy.s.sol:Deploy \
 ```
 
 - [ ] [script] `verify(...)` completes without reverting, and the published `TIDESEAL_DEPLOY_RECORD_JSON` matches the live addresses, `tokenId`, ticks, `sqrtPriceX96`, and strike.
-- [ ] [script] `TSEA.totalSupply()` equals 1,000,000,000 TSEA minus at most a few wei of dust burned by Bootstrap (`<= 1e6` wei bound; fork run observed 921 wei dust).
+- [ ] [script] `TSEA.totalSupply()` equals 1,000,000,000 TSEA minus at most a few wei of dust burned by Bootstrap (`<= 1e6` wei bound). Unit/mock fixtures use 921 wei. The local-fork rehearsal in open PR #11 observed 888 wei. Dust depends on the live mint rounding; do not treat 921 or 888 as a protocol constant.
 - [ ] [script] `TSEA.balanceOf(FounderPool)` == 40,000,000 TSEA; `redeemRemaining` == 5,000,000; `redeemExercised` == 0; `commitmentUnvested` == 35,000,000; `lastVestMonth()` == 36. `Bootstrap.LP_AMOUNT()` == 960,000,000e18; `Bootstrap.FOUNDER_POOL_AMOUNT()` == 40,000,000e18; `FounderPool.INITIAL_REDEEM()` == 5,000,000e18; `INITIAL_COMMITMENT()` == 35,000,000e18; `REDEEM_CLIFF_MONTHS()` == 12; `REDEEM_EXERCISE_END()` == 60; `COMMITMENT_CLIFF_MONTHS()` == 36; `COMMITMENT_VEST_END()` == 96. `FounderLock.CLIFF_MONTHS()` == 12, `VEST_MONTHS()` == 48, `COMMITMENT_CLIFF_MONTHS()` == 36, `MAX_REDEEM_TRANCHES()` == 48, `MAX_MONTHS()` == 120, `redeemTrancheCount()` == 0. (Manual/time-dependent: `month()` == 0 at deployment; it advances after 30 days.)
 - [ ] [script] `TSEA.balanceOf(address(npm.pool()))` / LP position liquidity corresponds to 960,000,000 TSEA minus at most a few wei of single-sided mint dust; `TSEA.balanceOf(Bootstrap)`, `TSEA.balanceOf(FeeVault)` and `TSEA.balanceOf(FounderLock)` are zero.
 - [ ] [script] `FeeVault.tokenId()` equals the minted token ID; `NPM.ownerOf(tokenId)` == `FeeVault`.

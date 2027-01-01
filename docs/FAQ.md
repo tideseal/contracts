@@ -10,10 +10,10 @@ No. No TSEA token exists yet, there is no presale, no public sale, no airdrop, n
 An open-source, ownerless tokenomics reference project on BNB Chain: fixed-supply token, collect-only LP vault, immutable fee router, deterministic weekly TWAP buyback-and-burn engine, founder alignment pool, one-shot deployer, and Rust tooling/Tide Report. $TSEA is an experimental community asset with no intrinsic value and no promised utility.
 
 **Why is the token supply fixed at 1,000,000,000?**
-There is no mint function, owner, or upgrade path. Supply can only decrease through burns (`burn(uint256)` self-burn, FeeRouter TSEA-fee burn, BurnEngine buyback burn, BP1 founder-pool burn, expired Redeem burn).
+`TSEA` mints exactly 1,000,000,000 once. There is no mint function, owner, or upgrade path. After the single-sided LP mint, `Bootstrap` burns leftover wei dust, so post-deploy `totalSupply()` is 1,000,000,000 minus that dust (verify bound `<= 1e6` wei; the local-fork rehearsal in open PR #11 observed 888 wei). Supply can only decrease further through burns (`burn(uint256)` self-burn, FeeRouter TSEA-fee burn, BurnEngine buyback burn, BP1 founder-pool burn, expired Redeem burn).
 
 **Where does the supply go?**
-96% (960,000,000 TSEA) is single-sided liquidity in a PancakeSwap v3 TSEA/WBNB pool at the 0.25% fee tier; the LP NFT is held by `FeeVault` and cannot be withdrawn. 4% (40,000,000 TSEA) is the founder pool: 0.5% Redeem (5,000,000) + 3.5% Commitment (35,000,000). There is no other allocation.
+96% (960,000,000 TSEA) is intended as single-sided liquidity in a PancakeSwap v3 TSEA/WBNB pool at the 0.25% fee tier; the LP NFT is held by `FeeVault` and cannot be withdrawn. The pool receives 960,000,000 minus the same wei dust that Bootstrap burns. 4% (40,000,000 TSEA) is the founder pool: 0.5% Redeem (5,000,000) + 3.5% Commitment (35,000,000). There is no other allocation.
 
 **What is the launch price and range?**
 Target FDV $50,000 at the BNB $458 snapshot ($0.00005/TSEA; effective $49,808.29 after tick alignment; strike 108,751,725,172 wei/TSEA = 1.0875e-7 BNB/TSEA). The active LP upper range is ≈$10B FDV (token0 ticks −160350..−38250; token1 38250..160350). A single-sided position at the lower/upper boundary means there is no WBNB bid below launch; price can fall to the launch tick and fees stop.

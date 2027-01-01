@@ -50,7 +50,7 @@ Pool parameters: TSEA/WBNB, fee `2500` (0.25%), tick spacing `50`. At the time o
 Reviewers should confirm the tests and code enforce at least these; add more where useful.
 
 ### Supply and token
-- `totalSupply` never increases after Bootstrap; the only burn path is `TSEA.burn`, callable by any holder for its own balance.
+- `TSEA` mints exactly 1,000,000,000. After Bootstrap burns single-sided LP mint dust, `totalSupply` is 1,000,000,000 minus that dust (`<= 1e6` wei). `totalSupply` never increases after Bootstrap; the only burn path is `TSEA.burn`, callable by any holder for its own balance.
 - `TSEA` exposes no owner, mint, pause, blacklist, fee/tax, or upgrade selectors.
 
 ### Fee flow
@@ -83,7 +83,7 @@ Reviewers should confirm the tests and code enforce at least these; add more whe
 - Founder tokens are ordinary TSEA: no voting rights, no special class, no governance selectors; E2 (max 40% of the OpsVault WBNB balance at the start of the calendar month, excluding E4 Tide POL funds; from Gate 1; invoice + co-signer; WBNB/stable not TSEA) and E4 (Tide POL via OpsVault after launch/Gate 1; up to 20% of monthly WBNB inflow; LP held by the OpsVault Safe; no POL buy within 60 minutes before a BurnEngine epoch boundary; not a price floor) are off-chain policies with no contract code.
 
 ### Bootstrap and deployment
-- `Bootstrap.deploy(cfg)` can run once; all predicted CREATE addresses match; `BurnEngineDeployer` is tied to its controller and can deploy only once.
+- `Bootstrap.deploy(cfg)` can run once; all predicted CREATE addresses match; `BurnEngineDeployer` is tied to its controller and can deploy only once. A pool front-run between deploy tx 2 and tx 3 reverts `PoolTickMismatch` / `PoolPriceMismatch` and poisons the predicted TSEA address; recovery is a new deployer nonce.
 - Pool is initialized with the exact `sqrtPriceX96` and expected tick; LP NFT is minted to the predicted `FeeVault`; `FeeVault` constructor checks owner, pair, and fee tier; remaining Bootstrap balance after seeding FounderPool is dust and is burned.
 - No observation cardinality call is made inside Bootstrap; deploying with a wrong router address must be rejected before deployment by the script (`WrongSwapRouter`/`SmartRouterNotAllowed` for a non-canonical router) rather than silently accepted by the constructor (the constructor only checks that the router has code).
 - No admin or rescue function remains on any deployed contract.

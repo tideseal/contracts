@@ -13,7 +13,7 @@ flowchart TB
     end
 
     subgraph Core["Core contracts (ownerless after deploy)"]
-        T[TSEA<br/>fixed 1B supply]
+        T[TSEA<br/>mint 1B; dust burned at deploy]
         FV[FeeVault<br/>collect-only LP custodian]
         FR[FeeRouter<br/>immutable 90/5/3/2 + TSEA burn]
         BE[BurnEngine<br/>Tide Engine]
@@ -53,7 +53,7 @@ flowchart TB
 
 | Contract | Role | Key invariants / limits |
 |---|---|---|
-| `TSEA` | Fixed-supply BEP-20; `burn(uint256)` self-burn only | No owner/mint/pause/blacklist/tax/proxy; total supply only decreases |
+| `TSEA` | Fixed-supply BEP-20; `burn(uint256)` self-burn only | No owner/mint/pause/blacklist/tax/proxy; mint is 1,000,000,000; Bootstrap burns LP-mint dust; total supply only decreases |
 | `FeeVault` | Owns the single Pancake v3 LP NFT; `collect()` is permissionless and forwards fees to immutable `FeeRouter` | Immutable NPM/FeeRouter/tokenId; no NFT transfer/approval, no liquidity change, no arbitrary call |
 | `FeeRouter` | Splits balances: TSEA 100% burned; WBNB 90% BurnEngine, 5% OpsVault, 3% BountyVault, 2% CommunityVault; dust to BurnEngine | Immutable recipients; permissionless `route()`; reentrancy lock |
 | `BurnEngine` | Weekly TWAP buyback-and-burn; clamps TWAP to LP range; breaker; spend/output/slippage caps; burns and calls BP1 | No owner/admin; ownerless epoch state machine; fail-closed |
@@ -79,7 +79,7 @@ The deterministic script is `script/Deploy.s.sol` with helper `script/DeployLib.
    - emit `TidesealDeployed`.
 4. The script preflights canonical addresses, chain ID, exact config, `Factory.getPool == 0`, and predicted code; after broadcast it runs `verifyDeployment` and logs a JSON record.
 
-**Caveat:** `forge script --broadcast` sends three sequential transactions, not an atomic bundle. Use a private/MEV-protected RPC; a pre-existing wrong pool makes `Bootstrap.deploy` revert atomically. `verify(...)` is an as-deployed-state check (valid before first swap/settle/founder state change).
+**Caveat:** `forge script --broadcast` sends three sequential transactions, not an atomic bundle. Use a private/MEV-protected RPC. A pool created for the predicted TSEA/WBNB/2500 pair between tx 2 and tx 3 makes `Bootstrap.deploy` revert `PoolTickMismatch` / `PoolPriceMismatch` and roll back atomically; the predicted TSEA address is then poisoned by that pool, so recovery is a new deployer nonce and a new TSEA, not a retry of the same Bootstrap. `verify(...)` is an as-deployed-state check (valid before first swap/settle/founder state change).
 
 ## Fee flow
 
@@ -144,4 +144,4 @@ Known accepted residual: a spot push above the 60-minute TWAP can make the exact
 
 ## Related docs
 
-- [TOKENOMICS](TOKENOMICS.md) · [SECURITY](SECURITY.md) · [THREAT MODEL](THREAT-MODEL.md) · [AUDIT SCOPE](AUDIT-SCOPE.md) · [DEPLOYMENT](DEPLOYMENT.md) · [FAQ](FAQ.md)
+- [TOKENOMICS](TOKENOMICS.md) · [SECURITY](SECURITY.md) · [THREAT MODEL](THREAT-MODEL.md) · [AUDIT SCOPE](AUDIT-SCOPE.md) · [DEPLOYMENT](DEPLOYMENT.md) · [FAQ](FAQ.md) · [DOCS CONSISTENCY](DOCS-CONSISTENCY-2027-01.md)

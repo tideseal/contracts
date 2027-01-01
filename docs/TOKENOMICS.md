@@ -9,7 +9,7 @@
 | Name | TIDESEAL |
 | Ticker | TSEA (backup: TDSEA) |
 | Chain | BNB Smart Chain (BEP-20) |
-| Total supply | 1,000,000,000 TSEA, fixed at deployment, 18 decimals |
+| Total supply | 1,000,000,000 TSEA minted once at deployment, 18 decimals. After the single-sided LP mint, `Bootstrap` burns leftover wei dust, so post-deploy `totalSupply()` is 1,000,000,000 minus that dust (`<= 1e6` wei bound; open PR #11 local-fork rehearsal observed 888 wei). |
 | Contract | `src/TSEA.sol` (OpenZeppelin ERC20 5.7.0, Solidity 0.8.30) |
 | Powers | Fixed supply; holders can only burn their own tokens via `burn(uint256)`. The token contract exposes no owner, mint, pause, blacklist, tax, or proxy functions. |
 | License | MIT, except `src/libraries/TickMath.sol` (GPL-2.0-or-later, ported from Uniswap v3-core) |
@@ -20,7 +20,7 @@ There is no presale and no public sale. The only non-liquidity allocation is the
 
 | Bucket | TSEA | Share | Where it sits |
 |---|---:|---:|---|
-| Launch liquidity | 960,000,000 | 96% | Single-sided PancakeSwap v3 TSEA/WBNB LP NFT held by `FeeVault` |
+| Launch liquidity | 960,000,000 | 96% | Single-sided PancakeSwap v3 TSEA/WBNB LP NFT held by `FeeVault` (minus the wei dust Bootstrap burns) |
 | Redeem | 5,000,000 | 0.5% | `FounderPool`, founder-only exercise at a fixed strike in months 13..60; per-exercise vesting in `FounderLock` |
 | Commitment | 35,000,000 | 3.5% | `FounderPool`, 36-month cliff then 60 monthly tranches (months 37..96) into `FounderLock` |
 | **Total** | **1,000,000,000** | **100%** | |
@@ -86,7 +86,7 @@ There is no LP top-up in v1 and no arbitrary call path. The three vaults are mea
 4. Otherwise the engine reads `pool.observe([delta + 3600, delta])`, computes the arithmetic-mean tick over the 60 minutes ending at the boundary, and normalizes it to a TSEA-in-WBNB tick.
 5. Circuit breaker: if a TWAP baseline exists and the normalized TSEA tick rose by more than 487 ticks since the last finalized (buy or skip) epoch, the epoch is skipped as terminal: `lastFinalizedEpoch = k`, `lastTseaTick = tseaTick`, `EpochSkipped` is emitted, and no WBNB is spent. The new baseline is kept, so a permanently higher price does not block buybacks forever.
 6. Spend = `min(reservoir * 25%, 2 WBNB)`. If spend < 0.05 WBNB, the call returns without changing state, so it can be retried later in the same 30-minute window.
-7. Output quote: after deducting the 0.25% pool fee, the engine holds back `maxSlippageBps` (1.5%) of the input as headroom for price impact, quotes TSEA at the 60-minute TWAP, and caps the result at 5,000,000 TSEA. `desiredOut = min(quoteOut, maxBuyPerEpoch)`.
+7. Output quote: after deducting the 0.25% pool fee, the engine holds back `maxSlippageBps` (1.5%) of the input as headroom for price impact, quotes TSEA at the 60-minute TWAP, and caps the result at 5,000,000 TSEA. `desiredOut = min(quoteOut, maxBuyPerEpoch)`. If `desiredOut == 0`, `settleEpoch()` returns without changing state, same as the below-minSpend retry.
 8. `amountInMax = min(twapCost(desiredOut) + 1.5%, spend)`. The engine calls `SwapRouter.exactOutputSingle` with `amountOut = desiredOut`, `amountInMaximum = amountInMax`, `fee = 2500`, and `deadline = block.timestamp + 300`.
 9. The engine checks that it received exactly `desiredOut` TSEA and spent no more than `amountInMax` and `spend`.
 10. The engine burns the TSEA it received, then calls `FounderPool.onProtocolBurn(received, supplyBefore)` where `supplyBefore` is `TSEA.totalSupply()` before the engine's burn.
@@ -101,7 +101,7 @@ The holdback in step 7 means the WBNB actually used is slightly below the 25% ce
 
 ### Redeem (5,000,000 TSEA): months 13..60, cumulative carry-forward
 
-- Only the `founder` address can call `exerciseRedeem(amount)` with `msg.value = amount * strikePerTokenWei / 1e18` (floored; exact value required or `BadValue`). The strike is fixed at deployment.
+- Only the `founder` address can call `exerciseRedeem(amount)` with `msg.value = amount * strikePerTokenWei / 1e18` (floored; exact value required or `BadValue`). The strike is fixed at deployment. At the launch strike `108,751,725,172`, any `amount <= 9,195,256` wei of TSEA floors the cost to 0, so a founder-only call can succeed with `msg.value == 0`. Eligibility still caps cumulative exercise. Founder decision for PR #15: this is accepted Known Risk F01, stays in the frozen code with no code change, and is flagged for the external auditor to review. Impact bound: at most `9,195,256` wei of TSEA per call, founder-only.
 - `m = min(floor((now - launchTime) / 30 days), 120)` is the full 30-day month since launch.
 - **Exercise window:** full months 13..60 inclusive. From month 61 (`m > 60`) `exerciseRedeem` reverts `WindowClosed`. In months 0..12 any positive exercise reverts `OverQuota` because cumulative eligibility is 0 through month 12.
 - **Cumulative eligibility** (`redeemEligibility(m)`):
@@ -143,7 +143,7 @@ xK = x - xT
 
 The "4%" founder share (0.5% Redeem + 3.5% Commitment = 40,000,000 TSEA) is therefore an initial ceiling, not a fixed percentage forever. At each engine buyback BP1 preserves the pool ratio `P / S`; everything else moves it. Commitment vesting and Redeem exercises move tokens out of the FounderPool into `FounderLock` (`P` falls while `S` is unchanged), so the pool ratio falls. TSEA-side fee burns and voluntary burns shrink `S` without changing `P`, so the pool ratio rises. An engine buyback burns `B` from the market and `x` from the pool in the same settlement, leaving `P / S` where BP1 set it; tokens already in `FounderLock` are never haircuted, so their share of supply rises as supply shrinks. The 4% ceiling is not re-imposed between events. Once Redeem or Commitment tokens reach `FounderLock`, they are outside `P` and immune to later BP1 haircuts. `burnExpiredRedeem()` reduces T (and `P`) without changing S, which also lowers `P / S`.
 
-Example (S5-flex, month 37, no exercise; exact wei math): `S = 1,000,000,000`, `P = 39,416,666.666666666666666667` (`T = 5,000,000`; `K = 34,416,666.666666666666666667` after the first Commitment tranche of `583,333.333333333333333333` at month 37), `B = 5,000,000`:
+Example (S5-flex, month 37, no exercise; exact wei math as asserted in `test_OnProtocolBurnS5FlexExampleExactly`, which uses a freshly minted `S = 1,000,000,000` with no Bootstrap dust burn): `S = 1,000,000,000`, `P = 39,416,666.666666666666666667` (`T = 5,000,000`; `K = 34,416,666.666666666666666667` after the first Commitment tranche of `583,333.333333333333333333` at month 37), `B = 5,000,000`. A live post-deploy `S` is 1,000,000,000 minus the wei dust Bootstrap burned, so the same formula applies with that smaller `S`:
 
 | Result | TSEA |
 |---|---:|
