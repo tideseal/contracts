@@ -5,17 +5,29 @@ on:
     branches: [main]
   pull_request:
 
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  FOUNDRY_VERSION: v1.11.0
+  SLITHER_VERSION: "0.11.6"
+
 jobs:
   test:
+    name: Build and test
     runs-on: ubuntu-latest
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
         with:
           submodules: recursive
 
-      - uses: foundry-rs/foundry-toolchain@v1
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
         with:
-          version: v1.11.0
+          version: ${{ env.FOUNDRY_VERSION }}
 
       - name: Format check
         run: forge fmt --check
@@ -24,4 +36,181 @@ jobs:
         run: forge build --sizes
 
       - name: Test
+        env:
+          # Fork tests stay skipped unless a BSC RPC secret is configured.
+          BSC_RPC_URL: ${{ secrets.BSC_RPC_URL }}
+          RUN_FORK_TESTS: ${{ secrets.BSC_RPC_URL != '' && '1' || '' }}
         run: forge test -vvv
+
+  coverage:
+    name: Coverage
+    runs-on: ubuntu-latest
+    continue-on-error: true
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+
+      - name: Coverage
+        run: |
+          mkdir -p reports
+          set +e
+          forge coverage --keep-optimizer --skip "test/fork/**" --report summary --report lcov --report-file reports/lcov.info | tee reports/coverage.txt
+          status=${PIPESTATUS[0]}
+          set -e
+          python3 .github/scripts/coverage_summary.py --input reports/coverage.txt --output reports/coverage-summary.md
+          exit "$status"
+
+      - name: Upload coverage artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: coverage
+          path: |
+            reports/lcov.info
+            reports/coverage.txt
+            reports/coverage-summary.md
+          if-no-files-found: warn
+
+  gas:
+    name: Gas report
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+
+      - name: Gas report
+        run: |
+          mkdir -p reports
+          forge test --gas-report --skip "test/fork/**" | tee reports/gas-report.txt
+
+      - name: Upload gas report
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: gas-report
+          path: reports/gas-report.txt
+          if-no-files-found: error
+
+  slither:
+    name: Slither
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      security-events: write
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065 # v5.6.0
+        with:
+          python-version: "3.12"
+
+      - name: Prepare report directory
+        run: mkdir -p reports
+
+      - name: Slither
+        uses: crytic/slither-action@b52cc1cbfee9ca3e8722dd5224299d16c9a6b80f # v0.4.2
+        id: slither
+        with:
+          slither-version: ${{ env.SLITHER_VERSION }}
+          slither-config: slither.config.json
+          slither-args: --exclude-dependencies --filter-paths "test/" --json reports/slither.json
+          sarif: reports/slither.sarif
+          fail-on: none
+          ignore-compile: false
+
+      - name: Upload SARIF
+        if: always() && hashFiles('reports/slither.sarif') != ''
+        continue-on-error: true
+        uses: github/codeql-action/upload-sarif@4187e74d05793876e9989daffde9c3e66b4acd07 # v3.37.3
+        with:
+          sarif_file: reports/slither.sarif
+
+      - name: Triage against baseline
+        if: always()
+        run: |
+          mkdir -p reports
+          if [ ! -f reports/slither.json ]; then
+            echo "Slither JSON report was not produced." >&2
+            exit 1
+          fi
+          python3 .github/scripts/slither_triage.py \
+            --report reports/slither.json \
+            --baseline .github/slither-baseline.json \
+            --summary reports/slither-summary.md
+
+      - name: Upload Slither artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: slither
+          path: |
+            reports/slither.json
+            reports/slither.sarif
+            reports/slither-summary.md
+          if-no-files-found: warn
+
+  aderyn:
+    name: Aderyn
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4.4.0
+        with:
+          submodules: recursive
+
+      - uses: foundry-rs/foundry-toolchain@dba66c27052e63476d886f22216e119ba7e615bf # v1.9.2
+        with:
+          version: ${{ env.FOUNDRY_VERSION }}
+
+      - uses: dtolnay/rust-toolchain@e3de266d830a87de7ef0d2a8fd0427848d6e58f1 # stable
+        with:
+          toolchain: nightly-2025-09-20
+
+      - uses: Swatinem/rust-cache@f13886b937689c021905a6b90929199931d60db1 # v2.8.1
+        with:
+          workspaces: .cache/aderyn/src -> target
+
+      - name: Install Aderyn from source
+        run: bash .github/scripts/install-aderyn.sh
+
+      - name: Aderyn report
+        run: |
+          mkdir -p reports
+          "$GITHUB_WORKSPACE/.cache/aderyn/bin/aderyn" . --src src --output reports/aderyn-report.md
+          "$GITHUB_WORKSPACE/.cache/aderyn/bin/aderyn" . --src src --output reports/aderyn-report.sarif
+          {
+            echo "## Aderyn"
+            echo
+            echo "Aderyn 0.6.8 was built from source because official binaries were withdrawn after retirement."
+            echo "This job uploads the Markdown and SARIF reports and does not fail on findings."
+            echo
+            if [ -f reports/aderyn-report.md ]; then
+              echo '```'
+              sed -n '1,90p' reports/aderyn-report.md
+              echo '```'
+            fi
+          } >> "$GITHUB_STEP_SUMMARY"
+
+      - name: Upload Aderyn artifacts
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: aderyn
+          path: |
+            reports/aderyn-report.md
+            reports/aderyn-report.sarif
+          if-no-files-found: error

@@ -43,7 +43,7 @@ Planned: three separate Safe vaults (OpsVault 5%, BountyVault 3%, CommunityVault
 It has not been independently audited. Do not put real funds at risk. Use the public tests, docs, and independent review process; Gate 0 blocks deployment.
 
 **Can I contribute?**
-Yes — tests, docs, Rust tooling, research, reviews. See the organization `CONTRIBUTING.md` and `SECURITY.md` (private disclosure for vulnerabilities). No token sale, presale, paid promotion, or price promises.
+Yes — tests, docs, Rust tooling, research, reviews. See [`CONTRIBUTING.md`](../CONTRIBUTING.md) and [`SECURITY.md`](../SECURITY.md) (private disclosure for vulnerabilities). No token sale, presale, paid promotion, or price promises.
 
 **Is this financial advice?**
 No. $TSEA is an experimental community asset with no intrinsic value; nothing here promises a listing, price, utility, or return.

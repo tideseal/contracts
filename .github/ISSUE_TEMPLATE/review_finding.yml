@@ -1,0 +1,51 @@
+name: Review finding
+description: Non-sensitive finding from an independent review of the frozen candidate.
+title: "review: "
+labels: ["review"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Use this template for **non-sensitive** review notes (gas, docs, test gaps, informational issues).
+        Read the review call in [issue #9](https://github.com/tideseal/contracts/issues/9).
+        The frozen candidate is commit `fe5f56d`. The project is not independently audited, not deployed, and has no token or presale.
+        **Exploitable or sensitive bugs must not be filed here.** Use [private vulnerability reporting](https://github.com/tideseal/contracts/security/advisories/new).
+  - type: input
+    id: commit
+    attributes:
+      label: Reviewed commit
+      description: Prefer the frozen candidate unless you reviewed a later docs-only commit.
+      value: fe5f56d
+    validations:
+      required: true
+  - type: dropdown
+    id: severity
+    attributes:
+      label: Suggested severity
+      options:
+        - Informational
+        - Low
+        - Medium
+        - High
+        - Critical
+    validations:
+      required: true
+  - type: textarea
+    id: finding
+    attributes:
+      label: Finding
+      description: What you observed, where it is, and why it matters.
+    validations:
+      required: true
+  - type: textarea
+    id: evidence
+    attributes:
+      label: Evidence
+      description: File paths, test names, or commands. No exploit payloads for sensitive bugs.
+    validations:
+      required: true
+  - type: textarea
+    id: recommendation
+    attributes:
+      label: Recommendation
+      description: Optional suggested fix or follow-up. Fixes to the frozen scope belong on a later review branch.
