@@ -96,7 +96,6 @@ docs/                TOKENOMICS, SECURITY, AUDIT-SCOPE, DEPLOYMENT
 - Not audited yet. Do not call TSEA, these contracts, or this repository "audited" until an independent report over the deployed commit is published.
 - Known limitation (founder-accepted residual Medium, 1 Jan 2027): a spot-price push beyond the settlement slippage tolerance makes the epoch fail closed (swap reverts, no buy, reservoir kept; no partial fill or fallback). It is documented for independent auditor review in [`docs/SECURITY.md`](docs/SECURITY.md) and is not fixed or a security guarantee.
 - No private keys, seeds, or `.env` files in this repository.
-- Third-party agent skills are kept in a private maintenance repo, never here.
 - See [`docs/SECURITY.md`](docs/SECURITY.md) for private disclosure guidance and known limitations.
 
 ## License
