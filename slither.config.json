@@ -1,0 +1,5 @@
+{
+  "exclude_dependencies": true,
+  "filter_paths": "test/",
+  "fail_on": "none"
+}
