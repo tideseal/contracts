@@ -45,6 +45,7 @@ Reviewed on `main` at `fe5f56d` with Foundry v1.11.0, Solidity 0.8.30, optimizer
 forge test
 forge coverage --keep-optimizer --skip "test/fork/**" --report summary
 forge test --gas-report --skip "test/fork/**"
+forge build --sizes
 slither . --exclude-dependencies --filter-paths "test/"
 aderyn . --src src --output reports/aderyn-report.md
 ```
@@ -111,7 +112,22 @@ From `forge test --gas-report --skip "test/fork/**"`. Maxima mix successful call
 | `FeeRouter` | `route` | 39,596 | 90,761 | **169,764** | 4,359 | Burn TSEA + 4-way WBNB split |
 | `BurnEngineDeployer` | `deployBurnEngine` | 26,026 | 26,026 | 26,026 | 608 | CREATE of BurnEngine; instrumentation under-reports CREATE |
 
-Runtime sizes from the same build (all under EIP-170): Bootstrap 20,304 B; BurnEngineDeployer 10,098 B; BurnEngine 9,777 B; FounderPool 4,943 B; FounderLock 3,326 B; TSEA 2,694 B; FeeRouter 2,585 B; FeeVault 2,285 B.
+### Deployed runtime bytecode size
+
+Re-derived with `forge build --sizes` at `fe5f56d` (Foundry v1.11.0). These are **deployed runtime bytecode sizes**, matching the README table. All are under the EIP-170 limit of 24,576 bytes.
+
+| Contract | Deployed runtime bytecode size (B) | Runtime margin (B) |
+|---|---:|---:|
+| `Bootstrap` | 20,258 | 4,318 |
+| `BurnEngine` | 7,716 | 16,860 |
+| `BurnEngineDeployer` | 9,913 | 14,663 |
+| `FeeRouter` | 1,919 | 22,657 |
+| `FeeVault` | 1,125 | 23,451 |
+| `FounderLock` | 2,848 | 21,728 |
+| `FounderPool` | 4,068 | 20,508 |
+| `TSEA` | 1,744 | 22,832 |
+
+**Correction.** An earlier draft of this section mixed initcode and `forge test --gas-report` “Deployment Size” figures (for example Bootstrap 20,304 B, which is the initcode size, not the deployed runtime size). Those earlier figures have been corrected to the `forge build --sizes` runtime column above.
 
 Fork evidence already recorded in `docs/AUDIT-SCOPE.md` remains the BSC-fork reference (Bootstrap deploy ~17.0M gas). This local gas report uses mocks.
 
