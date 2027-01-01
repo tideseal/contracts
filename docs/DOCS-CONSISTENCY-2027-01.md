@@ -60,7 +60,7 @@ F01 is an accepted Known Risk (founder decision for PR #15): frozen code unchang
 | C32 | Fork suite 5/5 at `eafd1d2`; Bootstrap deploy gas 17,017,648; oracle first 500-slot chunk 11,692,840 | README, SECURITY, AUDIT-SCOPE, DEPLOYMENT evidence | recorded Codespace run; this docs PR did not re-run forks | Consistent |
 | C33 | DEPLOYMENT oracle runbook table listed first-chunk gas 11,155,617 as the current figure | DEPLOYMENT runbook | 11,155,617 is the historical `15caea0` measurement; `eafd1d2` is 11,692,840 | Fixed in this PR |
 | C34 | DEPLOYMENT checklist said a fork run observed 921 wei dust | DEPLOYMENT | 921 is the unit/mock fixture (`Bootstrap.t.sol`, `BootstrapFixture.sol`). Open PR #11 observed 888 wei | Fixed in this PR |
-| C35 | Docs pointed at unpublished internal Slither log paths | README, SECURITY, AUDIT-SCOPE, DEPLOYMENT | logs are not in this repository | Fixed in this PR |
+| C35 | Docs pointed at unpublished Slither log locations | README, SECURITY, AUDIT-SCOPE, DEPLOYMENT | those locations are not in this repository; main `a937e16` wording kept | Fixed in this PR |
 | C36 | Three-tx broadcast is not atomic; pre-created wrong pool reverts `PoolTickMismatch` | DEPLOYMENT, AUDIT-SCOPE, ARCHITECTURE, THREAT-MODEL | `Bootstrap.deploy` checks tick/price; script `requirePoolAbsent` | Consistent |
 | C37 | Front-run specifically between tx 2 and tx 3 poisons the predicted TSEA; recovery is a new nonce | previously incomplete | open PR #11: tx 3 reverts `PoolTickMismatch`, TSEA code size stays 0, recovery uses a new Bootstrap | Fixed in this PR |
 | C38 | Founder EOA key loss locks the founder pool; no recovery timelock | README, FAQ, THREAT-MODEL, ARCHITECTURE | founder address immutable; no recovery role | Consistent |
@@ -112,7 +112,7 @@ F01 is an accepted Known Risk (founder decision for PR #15): frozen code unchang
 5. DEPLOYMENT, ARCHITECTURE, THREAT-MODEL, SECURITY, AUDIT-SCOPE: tx2–tx3 pool front-run, `PoolTickMismatch`, poisoned predicted TSEA, new-nonce recovery.
 6. SECURITY, THREAT-MODEL: accepted Known Risk F01 (Redeem zero-cost dust, founder-only, at most `9,195,256` wei per call, flagged for the external auditor), forced BNB, missing helper event.
 7. THREAT-MODEL: Gate 0 rehearsal item notes PR #11 used placeholder accounts and does not close Gate 0.
-8. README, SECURITY, AUDIT-SCOPE, DEPLOYMENT: removed unpublished internal log-path wording.
+8. README, SECURITY, AUDIT-SCOPE, DEPLOYMENT: aligned with main `a937e16` and kept no unpublished Slither log locations.
 9. Added this file and linked it from ARCHITECTURE.
 
 README edits are limited to the supply key-fact and the unpublished log-path clause. #12 also edits README build/review/layout/security sections and the same Slither bullet. #13 edits the README Safe sentence and documentation table. Signer sentences were not changed.
