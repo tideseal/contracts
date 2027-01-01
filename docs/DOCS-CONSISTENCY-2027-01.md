@@ -20,7 +20,7 @@ Open PRs avoided: #12 (CI + contributor docs), #13 (SEAL / signer docs), #14 (`d
 | Deferred to #10 / #13 | 1 |
 | **Total rows** | **63** |
 
-The six later-audit findings F01–F06 are listed below. F01–F03 were also documented in this PR (claim rows C19, C39, C40).
+F01 is an accepted Known Risk (founder decision for PR #15): frozen code unchanged, flagged for the external auditor, impact bound at most `9,195,256` wei of TSEA per founder-only call. F02–F06 remain later-audit findings. F01–F03 were also documented in this PR (claim rows C19, C39, C40).
 
 ## Claim table
 
@@ -44,7 +44,7 @@ The six later-audit findings F01–F06 are listed below. F01–F03 were also doc
 | C16 | Spot-price push beyond slippage makes settlement fail closed | README, SECURITY, THREAT-MODEL, TOKENOMICS, DEPLOYMENT, ARCHITECTURE | `exactOutputSingle` reverts; epoch later expires; reservoir kept | Consistent |
 | C17 | Redeem: founder-only, months 13..60, cumulative `floor(5e6e18 * (m-12) / 48)`, full at m>=60, `WindowClosed` after 60, expiry from month 61 | README, TOKENOMICS, FAQ, SECURITY, AUDIT-SCOPE | `FounderPool.exerciseRedeem` / `redeemEligibility` / `burnExpiredRedeem` | Consistent |
 | C18 | Redeem cost `floor(amount * strike / 1e18)`; exact `msg.value` or `BadValue` | TOKENOMICS, SECURITY, AUDIT-SCOPE | `FounderPool.sol` L229–230 | Consistent |
-| C19 | At launch strike, Redeem amounts `<= 9,195,256` wei cost 0 | previously undocumented | `9_195_256 * 108_751_725_172 / 1e18 = 0`; `9_195_257` costs 1. Founder-only. Tests use strike `1e12` | Fixed in this PR (docs); code finding F01 |
+| C19 | At launch strike, Redeem amounts `<= 9,195,256` wei cost 0 | previously undocumented | `9_195_256 * 108_751_725_172 / 1e18 = 0`; `9_195_257` costs 1. Founder-only. Tests use strike `1e12` | Fixed in this PR (docs). Founder accepted F01 as a Known Risk; frozen code unchanged; flagged for the external auditor |
 | C20 | Commitment: cliff 36, 60 tranches months 37..96, first tranche `583,333.333333333333333333`, month-60 moved `13,999,999.999999999999999992` (8 wei dust) | TOKENOMICS, README, FAQ | `_sync` uses `K / (97 - j)`; `test/FounderPool.t.sol` | Consistent |
 | C21 | FounderLock: per-exercise cliff 12 + linear 48; m13 → first unlock m26 / full m73; m60 → m73 / m120; max 48 tranches; same-month merge | README, TOKENOMICS, SECURITY, AUDIT-SCOPE | `FounderLock.redeemUnlockNumerator`, `MAX_REDEEM_TRANCHES = 48` | Consistent |
 | C22 | BP1 `x = P*B/(S-P)`, `xT = floor(x*T/P)`, `xK = x-xT`; FounderLock untouched | TOKENOMICS, FAQ, ARCHITECTURE, SECURITY | `FounderPool.onProtocolBurn` | Consistent |
@@ -97,7 +97,7 @@ The six later-audit findings F01–F06 are listed below. F01–F03 were also doc
 | Spot-price push makes settlement fail closed | Documented in README, SECURITY, THREAT-MODEL, TOKENOMICS, DEPLOYMENT, ARCHITECTURE | Already consistent |
 | Front-run between deploy tx 2 and tx 3 reverts `PoolTickMismatch` | Partial: 3-tx warning and generic pre-created pool; missing poisoned predicted TSEA / new-nonce recovery | Fixed in ARCHITECTURE, DEPLOYMENT, THREAT-MODEL, SECURITY, AUDIT-SCOPE |
 | Founder key-loss / no-timelock | Documented | Left unchanged, including Safe sentences owned by #13 |
-| Low Redeem dust-rounding (#14) | Missing from SECURITY / THREAT-MODEL / TOKENOMICS | Added; code unchanged (F01) |
+| Low Redeem dust-rounding F01 (#14) | Missing from SECURITY / THREAT-MODEL / TOKENOMICS | Documented as accepted Known Risk F01; founder-only; at most `9,195,256` wei per call; frozen code unchanged; flagged for the external auditor |
 | Forced-BNB on FounderPool (#14) | Only generic stuck-donation wording | Added (F02) |
 | `BurnEngineDeployer` missing event (#14) | Missing | Added as Informational (F03) |
 | Post-deploy supply dust, including 888 wei from PR #11 | SECURITY/DEPLOYMENT mentioned dust; README/FAQ/TOKENOMICS said exact 1B | Fixed |
@@ -107,21 +107,25 @@ The six later-audit findings F01–F06 are listed below. F01–F03 were also doc
 
 1. README, FAQ, TOKENOMICS, ARCHITECTURE, AUDIT-SCOPE: post-deploy supply is 1B minus Bootstrap dust; cite the 1e6 bound and the 888-wei PR #11 observation.
 2. TOKENOMICS: BP1 example notes the unit test uses exact 1B with no dust burn.
-3. TOKENOMICS: document `desiredOut == 0` no-op; document launch-strike zero-cost Redeem dust.
+3. TOKENOMICS: document `desiredOut == 0` no-op; document launch-strike zero-cost Redeem dust as accepted Known Risk F01.
 4. DEPLOYMENT: oracle runbook first-chunk gas corrected to 11,692,840; 921 wei labeled as the mock fixture, 888 wei as the PR #11 observation.
 5. DEPLOYMENT, ARCHITECTURE, THREAT-MODEL, SECURITY, AUDIT-SCOPE: tx2–tx3 pool front-run, `PoolTickMismatch`, poisoned predicted TSEA, new-nonce recovery.
-6. SECURITY, THREAT-MODEL: Redeem zero-cost dust, forced BNB, missing helper event.
+6. SECURITY, THREAT-MODEL: accepted Known Risk F01 (Redeem zero-cost dust, founder-only, at most `9,195,256` wei per call, flagged for the external auditor), forced BNB, missing helper event.
 7. THREAT-MODEL: Gate 0 rehearsal item notes PR #11 used placeholder accounts and does not close Gate 0.
 8. README, SECURITY, AUDIT-SCOPE, DEPLOYMENT: removed unpublished internal log-path wording.
 9. Added this file and linked it from ARCHITECTURE.
 
 README edits are limited to the supply key-fact and the unpublished log-path clause. #12 also edits README build/review/layout/security sections and the same Slither bullet. #13 edits the README Safe sentence and documentation table. Signer sentences were not changed.
 
+## Accepted Known Risk F01
+
+Founder decision for PR #15: **F01 stays in the frozen code with no code change.** `FounderPool.exerciseRedeem` floors cost, so `amount <= 9,195,256` wei can be redeemed at `msg.value == 0` under the launch strike. The call is founder-only. Impact bound: at most `9,195,256` wei of TSEA per call. This is listed in `docs/SECURITY.md` and `docs/THREAT-MODEL.md` as an accepted Known Risk and is flagged for the external auditor to review.
+
 ## Code-vs-doc findings (later audit scope)
 
 | ID | Severity | Finding | Why code was not changed |
 |---|---|---|---|
-| F01 | Low | `FounderPool.exerciseRedeem` floors cost, so `amount <= 9,195,256` wei can succeed at `msg.value == 0` under the launch strike | Frozen `src/`; docs now describe the behaviour |
+| F01 | Low | `FounderPool.exerciseRedeem` floors cost, so `amount <= 9,195,256` wei can succeed at `msg.value == 0` under the launch strike | Founder-accepted Known Risk; frozen `src/` unchanged; flagged for the external auditor |
 | F02 | Informational | Forced BNB on FounderPool cannot be rescued | By design: no admin/rescue |
 | F03 | Informational | `BurnEngineDeployer.deployBurnEngine` sets `used = true` with no event | Frozen `src/` |
 | F04 | Informational | `DeployLib` comment says a fork run observed 921 wei; 921 is the mock fixture; PR #11 observed 888 wei | Frozen `script/DeployLib.sol` |

@@ -101,7 +101,7 @@ The holdback in step 7 means the WBNB actually used is slightly below the 25% ce
 
 ### Redeem (5,000,000 TSEA): months 13..60, cumulative carry-forward
 
-- Only the `founder` address can call `exerciseRedeem(amount)` with `msg.value = amount * strikePerTokenWei / 1e18` (floored; exact value required or `BadValue`). The strike is fixed at deployment. At the launch strike `108,751,725,172`, any `amount <= 9,195,256` wei of TSEA floors the cost to 0, so a founder-only call can succeed with `msg.value == 0`. Eligibility still caps cumulative exercise. This rounding case is recorded for a later audit scope; frozen code is unchanged.
+- Only the `founder` address can call `exerciseRedeem(amount)` with `msg.value = amount * strikePerTokenWei / 1e18` (floored; exact value required or `BadValue`). The strike is fixed at deployment. At the launch strike `108,751,725,172`, any `amount <= 9,195,256` wei of TSEA floors the cost to 0, so a founder-only call can succeed with `msg.value == 0`. Eligibility still caps cumulative exercise. Founder decision for PR #15: this is accepted Known Risk F01, stays in the frozen code with no code change, and is flagged for the external auditor to review. Impact bound: at most `9,195,256` wei of TSEA per call, founder-only.
 - `m = min(floor((now - launchTime) / 30 days), 120)` is the full 30-day month since launch.
 - **Exercise window:** full months 13..60 inclusive. From month 61 (`m > 60`) `exerciseRedeem` reverts `WindowClosed`. In months 0..12 any positive exercise reverts `OverQuota` because cumulative eligibility is 0 through month 12.
 - **Cumulative eligibility** (`redeemEligibility(m)`):

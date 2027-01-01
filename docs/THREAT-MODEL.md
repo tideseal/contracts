@@ -47,7 +47,7 @@
 | Two independent signers collude | Planned Safe Guard founder-required blocks tx/owner changes without founder signature; founder still needs at least one independent signer. Guard contract not yet built/audited. |
 | BP1 / FounderPool accounting | `sync()` before haircut; `x <= P`, `xT<=T`, `xK<=K`; invitations: unsolicited donations are ignored surplus (not ledger); tested/invariants. |
 | Rounding/dust | Floor divisions favor protocol/documented dust; 5M TSEA output cap can bind before 25% rule leaving WBNB idle; docs disclose actual-spend caveat. Bootstrap burns single-sided LP mint dust (`<= 1e6` wei; open PR #11 observed 888 wei). |
-| Redeem cost floors to zero for dust amounts | **Low, later audit scope.** At launch strike `108,751,725,172`, `exerciseRedeem` of `<= 9,195,256` wei of TSEA costs 0. Founder-only; eligibility still caps the total. Frozen code unchanged. |
+| Redeem cost floors to zero for dust amounts | **Accepted Known Risk F01** (founder decision for PR #15; Low; no code change). At launch strike `108,751,725,172`, each founder-only `exerciseRedeem` call can take at most `9,195,256` wei of TSEA at `msg.value == 0`. Eligibility still caps the total. Frozen code stays unchanged. Flagged for the external auditor to review. |
 | Unsolicited transfers/donations | Donations to FounderPool/FounderLock are surplus and not credited; TSEA/WBNB/BNB stuck by design (no rescue). Forced BNB on FounderPool (`selfdestruct` / coinbase) has no rescue path. |
 | `BurnEngineDeployer.used` has no event | Informational. `used()` remains readable. Later audit scope if indexers need an event. |
 | Oracle cardinality insufficient/OLD | BurnEngine fails closed until 60-min history exists; cardinality grown post-deploy in 32×500-slot chunks (permissionless keeper); 16,000 observations cover ~2–3.3 hours at 0.45–0.75s blocks; if block time falls below ~0.4s ring could be shorter than 60m (fail-closed until raised). |
@@ -69,6 +69,7 @@
 3. Fork/testnet **deploy rehearsal** of `script/Deploy.s.sol` (both orientations, canonical contracts, preflight + verify) with the intended deployer and published Safes. Open PR #11 recorded a local-fork rehearsal with placeholder accounts; that does not close Gate 0.
 4. Optional deterministic combo test for exercise→BP1→expiry→claim and a real-pool token1 verify test.
 5. Final audit commit freeze; deployment commit must equal audit commit.
+6. External auditor review of accepted Known Risk F01: founder-only Redeem dust rounding, at most `9,195,256` wei of TSEA per call at `msg.value == 0` under the launch strike. Frozen code is unchanged.
 
 ## Reporting
 
