@@ -15,6 +15,8 @@ fi
 
 mkdir -p "$PREFIX/bin"
 if [ ! -d "$SRC/.git" ]; then
+  # rust-cache may restore target/ under SRC without a git checkout.
+  rm -rf "$SRC"
   git clone --depth 1 --branch aderyn-v0.6.8 https://github.com/Cyfrin/aderyn.git "$SRC"
 fi
 cd "$SRC"
