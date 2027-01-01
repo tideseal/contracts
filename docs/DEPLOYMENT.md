@@ -9,8 +9,8 @@ All of these must be true before a mainnet transaction is sent:
 - [ ] Independent human review or audit over the frozen commit with no open Critical or High findings.
 - [ ] Audit funding or a letter of intent secured, and the audit report or status linked from the org README.
 - [ ] Final parameters frozen and the audit commit recorded here; the deployment commit equals the audited commit.
-- [ ] FeeVault ownership verification, full ownership map, and a fork/testnet deployment simulation completed, including a dry run of `script/Deploy.s.sol` with the final config and intended deployer address. A local-fork broadcast of the frozen script and a chain-97 simulation are recorded in [`docs/DEPLOY-REHEARSAL.md`](DEPLOY-REHEARSAL.md); that rehearsal used placeholder vaults and does not close this item.
-- [ ] Three separate 2-of-3 Safe multisigs (OpsVault, BountyVault, CommunityVault), each with the founder plus two independent signers, addresses published before deployment.
+- [ ] FeeVault ownership verification, full ownership map, and a fork/testnet deployment simulation completed, including a dry run of `script/Deploy.s.sol` with the final config and intended deployer address. A local-fork broadcast of the frozen script and a chain-97 simulation are recorded in [`docs/DEPLOY-REHEARSAL.md`](DEPLOY-REHEARSAL.md); that rehearsal used placeholder vaults and does not close this item. A real chain-97 testnet deploy was done on 2027-01-01: TSEA `0xa35FF33c514eD95738F3931d5C68b4c7476F037d`, Bootstrap `0x603BbA0406543C83f0c6F5595852C39A77066EB7`, pool `0x4c182A89e832B3775B533D9D74E05a754fB748CF`, tx3 `0xf62a23a5ec052da4fa6c4a739e22046d4b200f687dd3f7b7aa8fbf4ed3ee93ff` (testnet only, not mainnet).
+- [ ] Three separate Safe multisigs (OpsVault, BountyVault, CommunityVault), each with 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2, founder signature required by the Safe Guard (pending [PR #10](https://github.com/tideseal/contracts/pull/10)), Safe 1.5.0 SafeL2, addresses published before deployment. See [`docs/multisig/`](multisig/README.md) and the SEAL [Multisig for Protocols](https://frameworks.securityalliance.org/multisig-for-protocols/overview/) framework.
 - [ ] Founder-approved allocation and S5-flex schedule published: 4% founder pool = 0.5% Redeem (5,000,000 TSEA) + 3.5% Commitment (35,000,000 TSEA), LP 960,000,000 TSEA (96%), total 1,000,000,000; no voting rights or special class. Redeem: founder-only, fixed strike, months 13..60 with cumulative carry-forward eligibility (0 for m<=12, floor(5,000,000e18*(m-12)/48) for 13..59, full at m>=60), unexercised Redeem burnable by anyone from month 61, per-exercise vesting in FounderLock (cliff 12 + linear 48 months; max horizon month 120). Commitment: 36-month cliff, 60 monthly tranches at months 37..96, claimable from month 37.
 - [ ] Off-chain policies published (spec v1.5): E2 (founder/contributor pay from OpsVault capped at 40% of the OpsVault WBNB balance at the start of the calendar month, excluding E4 Tide POL funds; from Gate 1; invoice + co-signer; WBNB/stable not TSEA; no contract code), E4 (Tide POL via OpsVault after launch/Gate 1, up to 20% of monthly WBNB inflow: half buys TSEA, then that TSEA and the other half are paired into a wide-range TSEA/WBNB LP position held by the OpsVault Safe; no POL buy within 60 minutes before a BurnEngine epoch boundary; monthly disclosure; not a price floor).
 - [ ] Deployer action executed from a hardware wallet on a clean machine, not from Codespaces or this repository.
@@ -128,9 +128,9 @@ Use `script/Deploy.s.sol` with `script/DeployLib.sol` (deep-audit finding L-03).
 Required environment variables (public addresses only; no keys):
 
 ```bash
-export TIDESEAL_OPS_VAULT=0x...        # Ops Safe (2-of-3)
-export TIDESEAL_BOUNTY_VAULT=0x...     # Bounty Safe (2-of-3)
-export TIDESEAL_COMMUNITY_VAULT=0x...  # Community Safe (2-of-3)
+export TIDESEAL_OPS_VAULT=0x...        # Ops Safe (threshold at least 2; founder + 2 to 4 independent signers)
+export TIDESEAL_BOUNTY_VAULT=0x...     # Bounty Safe (threshold at least 2; founder + 2 to 4 independent signers)
+export TIDESEAL_COMMUNITY_VAULT=0x...  # Community Safe (threshold at least 2; founder + 2 to 4 independent signers)
 export TIDESEAL_FOUNDER=0x...          # founder address
 export DEPLOYER=0x...                  # deployer EOA address (public), controlled by the signing wallet
 export BSC_RPC_URL=https://...         # archive-capable BSC RPC; use a private/MEV-protected endpoint for broadcast

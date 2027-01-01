@@ -1,6 +1,6 @@
 # Deploy rehearsal report
 
-> Status: pre-launch, not deployed. No TSEA token exists on mainnet or testnet. This report records a local-fork rehearsal and a chain-97 simulation. It is not an audit, not a mainnet deployment, and not a claim that Gate 0 is closed.
+> Status: pre-launch, not deployed on mainnet. No TSEA token exists on mainnet. This report records a local-fork rehearsal, a chain-97 simulation, and a later real chain-97 testnet deploy. It is not an audit, not a mainnet deployment, and not a claim that Gate 0 is closed.
 
 Rehearsal date: 1 January 2027. Frozen audit-candidate commit on `main`: `fe5f56d` (code `659eb2a`). The audited files `src/`, `script/Deploy.s.sol` and `script/DeployLib.sol` were not modified.
 
@@ -10,7 +10,7 @@ Rehearsal date: 1 January 2027. Frozen audit-candidate commit on `main`: `fe5f56
 2. Post-deploy state was checked against the frozen parameters.
 3. Failure cases for the three sequential transactions were rehearsed on a second local fork, including recovery.
 4. PancakeSwap v3 and WBNB were verified on BSC testnet from official sources and on-chain wiring.
-5. A chain-97 simulation was run with a rehearsal wrapper outside the audit scope. Nothing was broadcast to a public network.
+5. A chain-97 simulation was run with a rehearsal wrapper outside the audit scope. A later real chain-97 testnet deploy on 2027-01-01 is recorded below. That deploy is testnet only, not mainnet.
 
 Placeholder vaults and founder addresses were anvil default accounts. They are not the future Safe addresses. The founder still needs a dry run of the frozen script with the intended deployer and the published Safes before Gate 0 can close.
 
@@ -203,6 +203,15 @@ Simulation result on 1 January 2027, using the anvil default address only as `--
 
 A real testnet broadcast must be re-simulated from the founder's own throwaway deployer address and its live nonce. Predicted addresses will differ.
 
+### Real chain-97 testnet deploy (2027-01-01)
+
+A real chain-97 testnet deploy was done on 2027-01-01. This is testnet only, not mainnet, and it does not close Gate 0.
+
+- TSEA: `0xa35FF33c514eD95738F3931d5C68b4c7476F037d`
+- Bootstrap: `0x603BbA0406543C83f0c6F5595852C39A77066EB7`
+- Pool: `0x4c182A89e832B3775B533D9D74E05a754fB748CF`
+- tx3: `0xf62a23a5ec052da4fa6c4a739e22046d4b200f687dd3f7b7aa8fbf4ed3ee93ff`
+
 ### What the founder must do for a real testnet broadcast
 
 This repository still must not broadcast to a public network from Codespaces or from a shared agent. When the founder chooses to broadcast on chain 97:
@@ -258,6 +267,6 @@ Documented limitations and operational findings:
 ## Open issues
 
 - Gate 0 remains open. Independent audit is pending. This rehearsal used placeholder vaults, not the published Safes or the intended hardware-wallet deployer.
-- No public testnet or mainnet broadcast was made.
+- A real chain-97 testnet deploy was done on 2027-01-01 (TSEA `0xa35FF33c514eD95738F3931d5C68b4c7476F037d`, Bootstrap `0x603BbA0406543C83f0c6F5595852C39A77066EB7`, pool `0x4c182A89e832B3775B533D9D74E05a754fB748CF`, tx3 `0xf62a23a5ec052da4fa6c4a739e22046d4b200f687dd3f7b7aa8fbf4ed3ee93ff`). That deploy is testnet only, not mainnet.
 - Oracle cardinality growth was not part of this rehearsal.
 - A later chain-97 broadcast, if needed for an audit-challenge application, still requires the founder's throwaway key, tBNB, and a fresh simulation from that address.
