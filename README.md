@@ -40,7 +40,7 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 - Fee flow: TSEA side 100% burn; WBNB side 90% BurnEngine / 5% OpsVault / 3% BountyVault / 2% CommunityVault. Pancake v3's 68% LP share gives about 0.17% effective LP fee on the 0.25% tier.
 - Deployment: use `script/Deploy.s.sol` (see [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md)); the 23-field config is built from `script/DeployLib.sol` constants, the Factory is checked before broadcast, and the broadcast is three sequential transactions, so use a private/MEV-protected RPC or atomic orchestration. The active upper range is the founder-approved ~$10B FDV target (spec v1.5; `TOKEN0_TICK_UPPER = -38250` in `script/DeployLib.sol`) and can be adjusted with that single constant edit if changed again.
 - Founder schedule (S5-flex): Redeem 5,000,000 is exercisable only by the founder in full months 13..60, capped by cumulative eligibility `floor(5,000,000 × (m - 12) / 48)` for months 13..59 and the full 5,000,000 from month 60; unused allowance carries forward (no mandatory monthly batch). At the example strike, the full 5,000,000 costs **0.54375862586 BNB**. Unexercised Redeem can be burned by anyone from month 61 (`NotExpired` through month 60). Each exercise vests separately in `FounderLock`: cliff 12 months, then linear over 48 months (exercise at m13: first unlock m26, full m73; exercise at m60: first unlock m73, full m120). Commitment 35,000,000 has a 36-month cliff, then 60 monthly tranches at months 37..96 (first tranche m37 = 583,333.333333333333333333; full at m96; claimable from m37).
-- The core contracts have no admin, upgrade path, or proxy. Three separate Safe vaults receive the 10% non-burn WBNB share and are published before deployment. Planned Safe design: threshold 2 + **Founder Guard founder-required** on every tx incl. owner changes; founder + minimum 2 independent owners (may expand up to 4); no recovery timelock (founder key loss freezes vaults); Guard contract must be built/audited before Safe creation.
+- The core contracts have no admin, upgrade path, or proxy. Three separate Safe vaults receive the 10% non-burn WBNB share and are published before deployment. Planned Safe design: each Safe has 3 to 5 owners (founder plus 2 to 4 independent signers), threshold at least 2 (higher allowed), **Founder Guard founder-required** on every tx incl. owner changes (pending PR #10); Safe 1.5.0 SafeL2, official CompatibilityFallbackHandler, delegatecall only to MultiSendCallOnly, one shared Guard; no recovery timelock (founder key loss is a Known Risk: vaults freeze); Guard must be reviewed before Safe creation.
 
 ## Documentation
 
@@ -52,7 +52,9 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | Assets/actors, invariants, threat scenarios and mitigations, accepted residual, out-of-scope, open Gate 0 items |
 | [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md) | In/out of scope, invariants, fork evidence, Gate 0 exit criteria |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Frozen parameters, deterministic Bootstrap deploy script, chunked oracle runbook, keeper operation, post-deploy verification |
+| [`docs/DEPLOY-REHEARSAL.md`](docs/DEPLOY-REHEARSAL.md) | Local-fork broadcast rehearsal of the frozen deploy script, failure/recovery cases, and chain-97 simulation notes |
 | [`docs/FAQ.md`](docs/FAQ.md) | Plain-language answers on audit/deploy status, tokenomics, fees, founder schedule, BP1, governance, Safe design, contribution |
+| [`docs/multisig/`](docs/multisig/README.md) | Safe signer model, SEAL gap analysis, onboarding, tx verification, inventory, emergency procedures |
 
 ## Build and test
 
@@ -62,6 +64,7 @@ Built with Foundry (v1.11.0), solc 0.8.30, OpenZeppelin Contracts 5.7.0, optimiz
 forge build
 forge test
 forge fmt --check
+forge coverage --keep-optimizer --skip "test/fork/**" --report summary
 
 # BSC fork tests (real PancakeSwap v3 pool, NPM, SwapRouter)
 # They are skipped automatically unless RUN_FORK_TESTS is set.
@@ -70,13 +73,26 @@ RUN_FORK_TESTS=1 BSC_RPC_URL=https://bsc-dataseed.binance.org \
   forge test --match-path "test/fork/*" -vv
 ```
 
+See [`CONTRIBUTING.md`](CONTRIBUTING.md) for setup, style, and pull request rules.
+
+## How to review
+
+Independent reviewers should start with [issue #9](https://github.com/tideseal/contracts/issues/9). The frozen candidate is commit [`fe5f56d`](https://github.com/tideseal/contracts/commit/fe5f56d). Scope is listed in [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md).
+
+```bash
+git checkout fe5f56d
+forge test
+```
+
+Report exploitable or sensitive bugs through private vulnerability reporting (**Security → Report a vulnerability**) as described in [`SECURITY.md`](SECURITY.md). Non-sensitive findings can use the review-finding issue template and should name the commit you reviewed. This project is not independently audited, not deployed, and has no token or presale.
+
 Current results (1 January 2027 local run on the L-03 deploy-script + founder decisions 1A/2A commit, S5-flex + 4% founder pool; supersedes the `4d93f37`/`a981508` test counts):
 
 - 150 unit test functions passing: TSEA 9, FeeVault 14, FeeRouter 9, FounderPool/FounderLock 44 (40 in `FounderPoolTest` + 4 in `FounderLockTrancheTest`), BurnEngine 18, Bootstrap 11, BurnEngineOrientation 4, DeploymentParams 3, Reentrancy 9, QuoteMath 2, BurnEngineBounds 5, DeployScript/DryRun 22 (20 in `DeployScriptTest` including 1 fuzz + 2 in `DeployDryRunTest`). This includes 4 fuzz tests (512 runs each), 9 explicit reentrancy tests (`Reentrancy.t.sol`), 3 junk-NFT/recipient-squat tests, both-orientation tick/strike/FDV and BurnEngine tests, exact `effectiveIn`/`amountInMax`/`OutputMismatch`/`SpentTooMuch` and epoch-boundary tests, Bootstrap one-shot/atomicity tests, and the S5-flex BP1 exact example in Solidity. Deploy-script coverage: pinned canonical BSC addresses (SmartRouter rejected), both orientation ranges/boundary/tick spacing, exact launch sqrtPriceX96, TickMath-derived strike (`108,751,725,172` wei/TSEA) and effective FDVs, predicted CREATE addresses (incl. nonces 0/127/128/1000), 23-field config construction, invalid-config rejection, and a local mock dry-run of precheck → deploy → `verifyDeployment`. Founder schedule coverage: cumulative Redeem eligibility and carry-forward (m24/m36/m60), over-eligibility and window reverts (m<=12 `OverQuota`, m>=61 `WindowClosed`), expiry (`NotExpired` at m60, burn at m61, Commitment untouched), per-tranche Redeem boundaries (m13 and m60 exercises, same-month merge, 48-tranche cap, multi-month sums, no over-release), and the Commitment cliff/tranche/clip schedule (zero through m36, first tranche m37, full m96, idempotent sync, claim from m37, no double claim).
 - 4 stateful invariant suites (11 invariant functions) passing: FeeRouter conservation; FounderPool solvency, FounderLock accounting (including `redeemReleased <= redeemEntitlement`, tranche cap, zero Commitment before cliff), and supply/vesting monotonicity (including `lastVestMonth` bounded to 36..96 and `redeemRemaining + redeemExercised <= 5M`); BurnEngine supply burn-only with no leftover TSEA in the engine, WBNB conservation between engine and router, and epoch-finality monotonicity; Bootstrap one-shot outcomes, deploy-state/atomicity consistency, post-deploy params/balances (40M FounderPool, 960M LP), and absence of admin selectors. The FounderPool handler adds forward month jumps so expiry (`m >= 61`) and full Commitment vesting (`m >= 96`) are exercised. Each invariant function executes 64 runs of 64 calls (4,096 calls total, 0 reverts).
 - `forge test` without fork env: **154 passed, 0 failed, 5 skipped** (159 total). `forge fmt --check` is clean; `forge build --sizes` keeps every contract under EIP-170 with unchanged runtime sizes (no `src/` logic change; only a comment-only `FounderPool` NatSpec edit: Bootstrap 20,258; BurnEngine 7,716; BurnEngineDeployer 9,913; FeeRouter 1,919; FeeVault 1,125; FounderLock 2,848; FounderPool 4,068; TSEA 1,744 bytes). GitHub Actions `CI` run `53018671152` on `eafd1d2`: **success** (fmt, `forge build --sizes`, `forge test`). BSC fork suite rerun at `eafd1d2` in Codespace (`BSC_RPC_URL=https://bsc-dataseed.binance.org`; publicnode returned Cloudflare 403): **5 passed, 0 failed** — Bootstrap (deploy gas 17,017,648), OracleGrowth (chunks 1→501→502; first 500-slot chunk 11,692,840 gas), 3 integration tests (fee flow → month-37/epoch-159 settlement → BP1 → month-96 vest/claim; below-minSpend retry; circuit-breaker skip), all using the active $10B upper range.
 - Off-chain math, keeper, and report generator live in `tideseal/tools` `531fed9` (CI `53018112802` green: 17 core + 11 CLI + 15 keeper + 2 report = 45 tests); keeper mirrors TWAP clamp, quote high-ratio parity, and the active $10B range examples; `tideseal-core` TickMath port is GPL-2.0-or-later (D-09).
-- Slither 0.11.6 rerun at `eafd1d2`: **74 results / 17 detector classes** (4 High-impact/Medium-confidence, 3 Medium-impact/High-confidence, 20 Medium/Medium, 29 Low/Medium, 16 Informational/High, 2 Informational/Medium); all 7 High/Medium-impact items are triaged known false positives/design checks (weak-prng on `_meanTick` floor modulo; 3 reentrancy-balance on lock-guarded `BurnEngine.settleEpoch`; incorrect-equality on intentional FounderLock same-month merge, `desiredOut == 0`, and `liquidity == 0`). No unfixed Critical/High; independent human audit is still pending (Gate 0). Aderyn was not run because upstream retired it.
+- Slither 0.11.6 rerun at `eafd1d2`: **74 results / 17 detector classes** (4 High-impact/Medium-confidence, 3 Medium-impact/High-confidence, 20 Medium/Medium, 29 Low/Medium, 16 Informational/High, 2 Informational/Medium); all 7 High/Medium-impact items are triaged known false positives/design checks (weak-prng on `_meanTick` floor modulo; 3 reentrancy-balance on lock-guarded `BurnEngine.settleEpoch`; incorrect-equality on intentional FounderLock same-month merge, `desiredOut == 0`, and `liquidity == 0`). No unfixed Critical/High. Independent human audit is still pending (Gate 0). CI now reruns Slither and uploads SARIF; known findings are baselined so they do not fail the job. Aderyn is retired upstream; CI builds the last source tag and uploads a report.
 
 > Mainnet keys never go into Codespaces. Deployment happens only after independent audit (Gate 0), from a hardware wallet, with the audited commit recorded in `docs/DEPLOYMENT.md`.
 
@@ -88,7 +104,9 @@ script/              deterministic Bootstrap deploy script + config/validator/ve
 test/                unit, invariant, and BSC fork tests (test/fork/*.fork.t.sol)
 docs/                TOKENOMICS, SECURITY, AUDIT-SCOPE, DEPLOYMENT
 .devcontainer/       Codespaces definition (Foundry 1.11.0 + Node 22)
-.github/workflows/   CI (fmt, build, unit tests)
+.github/workflows/   CI (fmt, build, tests, coverage, gas, Slither, Aderyn)
+CONTRIBUTING.md      setup, frozen-scope rule, and pull request checklist
+SECURITY.md          private vulnerability reporting
 ```
 
 ## Security
@@ -96,7 +114,8 @@ docs/                TOKENOMICS, SECURITY, AUDIT-SCOPE, DEPLOYMENT
 - Not audited yet. Do not call TSEA, these contracts, or this repository "audited" until an independent report over the deployed commit is published.
 - Known limitation (founder-accepted residual Medium, 1 Jan 2027): a spot-price push beyond the settlement slippage tolerance makes the epoch fail closed (swap reverts, no buy, reservoir kept; no partial fill or fallback). It is documented for independent auditor review in [`docs/SECURITY.md`](docs/SECURITY.md) and is not fixed or a security guarantee.
 - No private keys, seeds, or `.env` files in this repository.
-- See [`docs/SECURITY.md`](docs/SECURITY.md) for private disclosure guidance and known limitations.
+- See [`SECURITY.md`](SECURITY.md) and [`docs/SECURITY.md`](docs/SECURITY.md) for private disclosure guidance and known limitations.
+- Contribution workflow: [`CONTRIBUTING.md`](CONTRIBUTING.md).
 
 ## License
 
