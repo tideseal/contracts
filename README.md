@@ -52,6 +52,7 @@ Smart contracts for **TIDESEAL ($TSEA)** on BNB Smart Chain (BEP-20): a fixed-su
 | [`docs/THREAT-MODEL.md`](docs/THREAT-MODEL.md) | Assets/actors, invariants, threat scenarios and mitigations, accepted residual, out-of-scope, open Gate 0 items |
 | [`docs/AUDIT-SCOPE.md`](docs/AUDIT-SCOPE.md) | In/out of scope, invariants, fork evidence, Gate 0 exit criteria |
 | [`docs/DEPLOYMENT.md`](docs/DEPLOYMENT.md) | Frozen parameters, deterministic Bootstrap deploy script, chunked oracle runbook, keeper operation, post-deploy verification |
+| [`docs/DEPLOY-REHEARSAL.md`](docs/DEPLOY-REHEARSAL.md) | Local-fork broadcast rehearsal of the frozen deploy script, failure/recovery cases, and chain-97 simulation notes |
 | [`docs/FAQ.md`](docs/FAQ.md) | Plain-language answers on audit/deploy status, tokenomics, fees, founder schedule, BP1, governance, Safe design, contribution |
 
 ## Build and test
